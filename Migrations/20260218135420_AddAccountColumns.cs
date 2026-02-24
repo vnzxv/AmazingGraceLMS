@@ -33,7 +33,7 @@ namespace AmazingGraceMVC.Migrations
                 type: "nvarchar(max)",
                 nullable: true);
 
-            migrationBuilder.AddColumn<DateTime>(
+            /*migrationBuilder.AddColumn<DateTime>(
                 name: "Birthday",
                 table: "AspNetUsers",
                 type: "datetime2",
@@ -49,14 +49,14 @@ namespace AmazingGraceMVC.Migrations
                 name: "Section",
                 table: "AspNetUsers",
                 type: "nvarchar(max)",
-                nullable: true);
+                nullable: true); 
 
             migrationBuilder.AddColumn<string>(
                 name: "UserID",
                 table: "AspNetUsers",
                 type: "nvarchar(max)",
                 nullable: false,
-                defaultValue: "");
+                defaultValue: ""); */
 
             migrationBuilder.CreateTable(
                 name: "Accounts",
@@ -91,75 +91,75 @@ namespace AmazingGraceMVC.Migrations
                     table.PrimaryKey("PK_Accounts", x => x.Id);
                 });
 
-            migrationBuilder.CreateTable(
-                name: "SystemParameters",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    MaxLoanDuration = table.Column<int>(type: "int", nullable: false),
-                    LoanLimit = table.Column<int>(type: "int", nullable: false),
-                    MaxRenewals = table.Column<int>(type: "int", nullable: false),
-                    RenewalDuration = table.Column<int>(type: "int", nullable: false),
-                    FinePerDay = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    GracePeriodDays = table.Column<int>(type: "int", nullable: false),
-                    LostBookFee = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    UpdatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_SystemParameters", x => x.Id);
-                });
+            /* migrationBuilder.CreateTable(
+                 name: "SystemParameters",
+                 columns: table => new
+                 {
+                     Id = table.Column<int>(type: "int", nullable: false)
+                         .Annotation("SqlServer:Identity", "1, 1"),
+                     MaxLoanDuration = table.Column<int>(type: "int", nullable: false),
+                     LoanLimit = table.Column<int>(type: "int", nullable: false),
+                     MaxRenewals = table.Column<int>(type: "int", nullable: false),
+                     RenewalDuration = table.Column<int>(type: "int", nullable: false),
+                     FinePerDay = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
+                     GracePeriodDays = table.Column<int>(type: "int", nullable: false),
+                     LostBookFee = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
+                     UpdatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                 },
+                 constraints: table =>
+                 {
+                     table.PrimaryKey("PK_SystemParameters", x => x.Id);
+                 });*/
 
             migrationBuilder.AddForeignKey(
-                name: "FK_Loans_Books_BookId",
-                table: "Loans",
-                column: "BookId",
-                principalTable: "Books",
-                principalColumn: "BookId",
-                onDelete: ReferentialAction.Cascade);
-        }
+                 name: "FK_Loans_Books_BookId",
+                 table: "Loans",
+                 column: "BookId",
+                 principalTable: "Books",
+                 principalColumn: "BookId",
+                 onDelete: ReferentialAction.Cascade);
+         }
 
-        /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.DropForeignKey(
-                name: "FK_Loans_Books_BookId",
-                table: "Loans");
+            /// <inheritdoc />
+         protected override void Down(MigrationBuilder migrationBuilder)
+         {
+             migrationBuilder.DropForeignKey(
+                 name: "FK_Loans_Books_BookId",
+                 table: "Loans");
 
-            migrationBuilder.DropTable(
-                name: "Accounts");
+             migrationBuilder.DropTable(
+                 name: "Accounts");
 
-            migrationBuilder.DropTable(
-                name: "SystemParameters");
+            /* migrationBuilder.DropTable(
+                 name: "SystemParameters"); */
 
-            migrationBuilder.DropColumn(
-                name: "Description",
-                table: "Books");
+             migrationBuilder.DropColumn(
+                 name: "Description",
+                 table: "Books");
 
-            migrationBuilder.DropColumn(
-                name: "Genre",
-                table: "Books");
+             migrationBuilder.DropColumn(
+                 name: "Genre",
+                 table: "Books");
 
-            migrationBuilder.DropColumn(
-                name: "Status",
-                table: "Books");
+             migrationBuilder.DropColumn(
+                 name: "Status",
+                 table: "Books");
 
-            migrationBuilder.DropColumn(
-                name: "Birthday",
-                table: "AspNetUsers");
+             /*migrationBuilder.DropColumn(
+                 name: "Birthday",
+                 table: "AspNetUsers");
 
-            migrationBuilder.DropColumn(
-                name: "GradeLevel",
-                table: "AspNetUsers");
+             migrationBuilder.DropColumn(
+                 name: "GradeLevel",
+                 table: "AspNetUsers");
 
-            migrationBuilder.DropColumn(
-                name: "Section",
-                table: "AspNetUsers");
+             migrationBuilder.DropColumn(
+                 name: "Section",
+                 table: "AspNetUsers");
 
             migrationBuilder.DropColumn(
                 name: "UserID",
-                table: "AspNetUsers");
+                table: "AspNetUsers"); */
 
             migrationBuilder.AddForeignKey(
                 name: "FK_Loans_Books_BookId",

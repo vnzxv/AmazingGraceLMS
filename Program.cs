@@ -44,6 +44,14 @@ var app = builder.Build();
         {
             Console.WriteLine($"Seeding error: {ex.Message}");
         }
+
+        var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
+        string[] roles = { "Student", "Staff", "Admin", "Librarian" };
+        foreach (var role in roles)
+        {
+            if (!await roleManager.RoleExistsAsync(role))
+                await roleManager.CreateAsync(new IdentityRole(role));
+        }
     }
 
 app.UseStaticFiles();

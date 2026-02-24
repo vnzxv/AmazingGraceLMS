@@ -1,5 +1,6 @@
 ﻿using AmazingGraceMVC.Areas.Identity.Data;
 using AmazingGraceMVC.Models.ViewModels;
+//using AmazingGraceMVC.Models.Account;  // ✅ ADDED - for RegistrationViewModel
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,8 @@ namespace AmazingGraceMVC.Controllers
             _signInManager = signInManager;
             _userManager = userManager;
         }
-        // Sa Login
+
+        // ── LOGIN ──────────────────────────────────────────────
         [HttpGet]
         public IActionResult Login() => View(new LoginViewModel());
 
@@ -36,8 +38,10 @@ namespace AmazingGraceMVC.Controllers
                 return View(model);
             }
 
+            // ── Robust user lookup with null-safe fallback ──
             var user = await _userManager.FindByEmailAsync(email);
 
+            // Fallback: query raw Email column directly (null-safe)
             if (user == null)
             {
                 var emailLower = email.ToLower();
@@ -52,13 +56,14 @@ namespace AmazingGraceMVC.Controllers
                 return View(model);
             }
 
+            // ── Auto-heal EmailConfirmed if needed ──
             if (!user.EmailConfirmed)
             {
                 user.EmailConfirmed = true;
                 await _userManager.UpdateAsync(user);
             }
 
-            // Sign in ito
+            // ── Attempt sign-in ──
             var result = await _signInManager.PasswordSignInAsync(
                 user, model.Password, isPersistent: false, lockoutOnFailure: false);
 
@@ -70,13 +75,15 @@ namespace AmazingGraceMVC.Controllers
                     return RedirectToAction("Index", "Admin");
 
                 if (roles.Contains("Librarian"))
-                    return RedirectToAction("Index", "Librarian");
+                    return RedirectToAction("ViewInventory", "Inventory");  // ✅ FIXED
 
                 if (roles.Contains("Student"))
                     return RedirectToAction("Index", "Student");
 
+                // Fallback for unassigned roles
                 return RedirectToAction("Index", "Home");
             }
+
             if (result.IsNotAllowed)
                 ModelState.AddModelError(string.Empty, "Sign-in not allowed. Contact your administrator.");
             else if (result.IsLockedOut)
@@ -88,6 +95,8 @@ namespace AmazingGraceMVC.Controllers
 
             return View(model);
         }
+
+        // ── LOGOUT ─────────────────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
@@ -95,18 +104,26 @@ namespace AmazingGraceMVC.Controllers
             await _signInManager.SignOutAsync();
             return RedirectToAction("Login", "Account");
         }
-        public IActionResult Selection() => View();
 
         [HttpGet]
-        public IActionResult CreateAccount(string type)
+        public async Task<IActionResult> CheckUserID(string userID)
+        {
+            var exists = await _userManager.Users.AnyAsync(u => u.UserID == userID);
+            return Json(!exists); // returns true if available, false if taken
+        }
+
+        // ── CREATE ACCOUNT (GET) ───────────────────────────────
+        [HttpGet]
+        public IActionResult CreateAccount()
         {
             var model = new RegistrationViewModel
             {
-                UserType = string.IsNullOrEmpty(type) ? "Student" : type
+                UserType = "Student"  // Default to Student since only students can self-register
             };
             return View(model);
         }
 
+        // ── CREATE ACCOUNT (POST) ──────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateAccount(RegistrationViewModel model)
@@ -114,28 +131,40 @@ namespace AmazingGraceMVC.Controllers
             if (!ModelState.IsValid)
                 return View(model);
 
+            // Check if UserID already exists
+            var existingUser = await _userManager.Users.AnyAsync(u => u.UserID == model.UserID);
+            if (existingUser)
+            {
+                ModelState.AddModelError("UserID", "This ID number is already registered.");
+                return View(model);
+            }
+
             var user = new AmazingGraceMVCUser
             {
                 UserName = model.Email,
                 Email = model.Email,
                 EmailConfirmed = true,
-                UserID = model.UserID,
+                UserID = model.UserID,           
                 FirstName = model.FirstName,
                 MiddleName = model.MiddleName,
                 LastName = model.LastName,
-                UserType = model.UserType,
-                Birthday = model.Birthday,
-                GradeLevel = model.GradeLevel,
+                UserType = "Student",            
+                Birthday = model.Birthday,       
+                GradeLevel = model.GradeLevel,   
+                Section = model.Section          
             };
 
             var result = await _userManager.CreateAsync(user, model.Password);
             if (result.Succeeded)
             {
-                var role = model.UserType == "Student" ? "Student" : "Staff";
-                await _userManager.AddToRoleAsync(user, role);
+                // ✅ Assign Student role
+                await _userManager.AddToRoleAsync(user, "Student");
 
+                // ✅ Sign them in automatically
                 await _signInManager.SignInAsync(user, isPersistent: false);
-                return RedirectToAction("Selection", "Account");
+
+                // ✅ Redirect to Student dashboard
+                return RedirectToAction("Index", "Student");
             }
 
             foreach (var error in result.Errors)
