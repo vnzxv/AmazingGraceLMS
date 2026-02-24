@@ -495,6 +495,24 @@ namespace AmazingGraceMVC.Controllers
                     errors.Add($"Row {rowNum} (ID: {userID}): Role is required.");
                     continue;
                 }
+                if (role == "Student")
+                {
+                    if (string.IsNullOrWhiteSpace(gradeLevel))
+                    {
+                        errors.Add($"Row {rowNum} (ID: {userID}): Grade Level is required for students.");
+                        continue;
+                    }
+                    if (string.IsNullOrWhiteSpace(section))
+                    {
+                        errors.Add($"Row {rowNum} (ID: {userID}): Section is required for students.");
+                        continue;
+                    }
+                }
+                if (string.IsNullOrWhiteSpace(birthdayStr))
+                {
+                    errors.Add($"Row {rowNum} (ID: {userID}): Birthday is required.");
+                    continue;
+                }
 
                 var existingByEmail = await _userManager.FindByEmailAsync(email);
                 if (existingByEmail != null)
@@ -502,7 +520,6 @@ namespace AmazingGraceMVC.Controllers
                     skipped.Add($"{email} (email already exists)");
                     continue;
                 }
-
                 var existingByUserID = await _userManager.Users
                     .FirstOrDefaultAsync(u => u.UserID == userID);
                 if (existingByUserID != null)
