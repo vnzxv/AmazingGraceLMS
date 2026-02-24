@@ -1,0 +1,199 @@
+﻿@model List<AmazingGraceMVC.Models.Librarian.TransactionViewModel>
+
+@{
+    Layout = "~/Views/Shared/Librarian/_LibrarianLayout.cshtml";
+    ViewData["Title"] = "Transactions";
+    ViewData["ActivePage"] = "Transactions";
+
+    var currentFilter = Context.Request.Query["filter"].ToString();
+    var totalFine = Model.Where(l => l.IsOverdue).Sum(l => l.Fine);
+}
+<style>
+    .transaction-card {
+        background: white;
+        border-radius: 40px;
+        padding: 3rem;
+        min-height: 600px;
+    }
+    .trans-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 2rem;
+    }
+        .trans-table th {
+            text-align: left;
+            padding: 15px 20px;
+            background: #d1d5db;
+            font-size: 1.1rem;
+            font-weight: 800;
+        }
+
+        .trans-table td {
+            padding: 15px 20px;
+            border-bottom: 1px solid #f3f4f6;
+            font-weight: 700;
+            font-size: 0.95rem;
+        }
+    .status-pending {
+        color: #f59e0b;
+        font-weight: 700;
+    }
+
+    .status-overdue {
+        color: #dc2626;
+        font-weight: 700;
+    }
+
+    .status-returned {
+        color: #16a34a;
+        font-weight: 700;
+    }
+
+    .btn-action {
+        padding: 5px 12px;
+        border-radius: 6px;
+        border: none;
+        font-weight: 700;
+        cursor: pointer;
+    }
+        .btn-returned {
+            background-color: #16a34a;
+            color: white;
+        }
+        .btn-filter {
+            padding: 6px 14px;
+            border-radius: 8px;
+            background: #e5e7eb;
+            font-weight: 700;
+            text-decoration: none;
+            color: black;
+        }
+        .btn-filter.active {
+            background: #6c5ce7;
+            color: white;
+        }
+        .btn-filter:hover {
+            background: #d1d5db;
+        }
+        .fine-total {
+            margin-top: 20px;
+            font-weight: 800;
+            font-size: 1.1rem;
+        }
+    </style>
+<div class="transaction-card">
+    <h2 style="font-weight: 800; font-size: 1.4rem;">
+        Book Transactions Details
+    </h2>
+    <div style="margin-top:20px; display:flex; gap:10px; flex-wrap:wrap;">
+        <a asp-action="Transactions"
+           class="btn-filter @(string.IsNullOrEmpty(currentFilter) ? "active" : "")">
+            All
+        </a>
+        <a asp-action="Transactions" asp-route-filter="Pending"
+           class="btn-filter @(currentFilter == "Pending" ? "active" : "")">
+            Pending
+        </a>
+        <a asp-action="Transactions" asp-route-filter="DueToday"
+           class="btn-filter @(currentFilter == "DueToday" ? "active" : "")">
+            Due Today
+        </a>
+        <a asp-action="Transactions" asp-route-filter="Overdue"
+           class="btn-filter @(currentFilter == "Overdue" ? "active" : "")">
+            Overdue
+        </a>
+        <a asp-action="Transactions" asp-route-filter="Returned"
+           class="btn-filter @(currentFilter == "Returned" ? "active" : "")">
+            Returned
+        </a>
+    </div>
+
+    <div class="fine-total">
+        Total Overdue Fine:
+        <span style="color:#dc2626;">
+            ₱@totalFine
+        </span>
+    </div>
+
+    <table class="trans-table">
+        <thead>
+            <tr>
+                <th>Borrower</th>
+                <th>Book Title</th>
+                <th>Date Issued</th>
+                <th>Due Date</th>
+                <th>Status</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model != null && Model.Any())
+            {
+                foreach (var loan in Model)
+                {
+                    <tr>
+                        <td>@loan.BorrowerName</td>
+                        <td style="font-weight:bold; color:#6c5ce7;">
+                            @loan.BookTitle
+                        </td>
+                        <td>@loan.DateIssued.ToString("MMM dd, yyyy")</td>
+                        <td>@loan.DueDate.ToString("MMM dd, yyyy")</td>
+                        <td>
+                            @if (loan.IsReturned)
+                            {
+                                <span class="status-returned">
+                                    Returned
+                                </span>
+                            }
+                            else if (loan.IsOverdue)
+                            {
+                                <span class="status-overdue">
+                                    Overdue (@loan.DaysOverdue day(s))
+                                    <br />
+                                    Fine: ₱@loan.Fine
+                                </span>
+                            }
+                            else if (loan.IsDueToday)
+                            {
+                                <span class="status-pending">
+                                    Due Today
+                                </span>
+                            }
+                            else if (loan.IsPending)
+                            {
+                                <span class="status-pending">
+                                    Pending (@loan.DaysLeft day(s) left)
+                                </span>
+                            }
+                        </td>
+                        <td>
+                            @if (!loan.IsReturned)
+                            {
+                                <form asp-action="MarkReturned" method="post">
+                                    <input type="hidden" name="loanId" value="@loan.Id" />
+                                    <button type="submit" class="btn-action btn-returned">
+                                        Mark as Returned
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span style="color:#6b7280; font-style:italic;">
+                                    No Action
+                                </span>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="6" style="text-align:center; padding:20px;">
+                        No transactions found.
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,10 @@
+﻿@{
+    Layout = "_Layout";
+    if (User.IsInRole("Admin"))
+        Layout = "~/Views/Shared/Admin/_AdminLayout.cshtml";
+    else if (User.IsInRole("Librarian"))
+        Layout = "~/Views/Shared/Librarian/_LibrarianLayout.cshtml";
+    else
+        Layout = "~/Views/Shared/Student/_StudentLayout.cshtml";
+
+}

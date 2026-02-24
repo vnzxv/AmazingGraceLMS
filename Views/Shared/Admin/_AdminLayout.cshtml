@@ -1,0 +1,42 @@
+﻿﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Amazing Grace LMS</title>
+    <link rel="icon" type="image/x-icon" href="~/images/IcoLogo.ico" />
+    <link rel="shortcut icon" type="image/x-icon" href="~/images/IcoLogo.ico" />
+
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+
+    <script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
+
+    <style>
+        body {
+            margin: 0;
+            background: url('/images/background.png') no-repeat center center fixed;
+            background-size: cover;
+            font-family: 'Inter', sans-serif;
+        }
+
+        main {
+            padding: 2rem 4rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        html, body {
+            overflow-x: hidden;
+        }
+    </style>
+</head>
+<body>
+    @await Html.PartialAsync("_GlobalHeader")
+
+    <main role="main">
+        @RenderBody()
+    </main>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

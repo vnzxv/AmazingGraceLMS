@@ -1,0 +1,78 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - AmazingGraceMVC</title>
+    <link rel="icon" type="image/x-icon" href="~/images/IcoLogo.ico" />
+    <link rel="shortcut icon" type="image/x-icon" href="~/images/IcoLogo.ico" />
+
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/AmazingGraceMVC.styles.css" asp-append-version="true" />
+
+    <script>
+        console.log("Defining closeProfileModal in HEAD...");
+
+        function closeProfileModal() {
+            console.log("closeProfileModal called");
+            const modal = document.getElementById("profileModal");
+            if (modal) {
+                modal.style.display = "none";
+                document.body.style.overflow = "auto";
+                console.log("Profile Modal closed.");
+            }
+        }
+
+        console.log("closeProfileModal defined successfully!");
+    </script>
+</head>
+
+<body>
+    @Html.Partial("_ProfileModal")
+
+    @if (ViewData["HideHeader"] == null)
+    {
+        <header>
+            @await Html.PartialAsync("_GlobalHeader")
+        </header>
+    }
+
+    <div class="container-fluid p-0">
+        <main role="main">
+            @RenderBody()
+        </main>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    <script>
+        console.log("Setting up global click listeners...");
+
+        window.addEventListener('click', function (e) {
+            const modal = document.getElementById("profileModal");
+            const dropdown = document.getElementById("profileDropdown");
+            const trigger = document.getElementById("profileTrigger");
+
+            // Handle Profile Dropdown clicking outside
+            if (dropdown && dropdown.classList.contains('show')) {
+                if (!trigger.contains(e.target) && !dropdown.contains(e.target)) {
+                    dropdown.classList.remove('show');
+                    console.log("Dropdown closed: Clicked outside.");
+                }
+            }
+
+            // Handle Modal clicking outside (on the backdrop)
+            if (modal && e.target === modal) {
+                closeProfileModal();
+            }
+        });
+
+        console.log("Global listeners attached!");
+    </script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,183 @@
+﻿@model AmazingGraceMVC.Models.Student.RecommendationViewModel
+@{
+    Layout = "~/Views/Shared/Student/_StudentLayout.cshtml";
+    ViewData["Title"] = "Recommended Books";
+    ViewData["ActivePage"] = "Recommended";
+}
+
+<style>
+    .recommendation-wrapper {
+        position: relative;
+        overflow: hidden; 
+        border-radius: 40px;
+        min-height: 700px;
+    }
+
+    .category-nav {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 25px;
+    }
+
+    .nav-pill {
+        padding: 10px 25px;
+        border-radius: 50px;
+        text-decoration: none;
+        font-weight: 700;
+        transition: 0.3s;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(255, 255, 255, 0.6);
+        color: #1e293b;
+    }
+
+        .nav-pill.active {
+            background: #5c6bc0 !important; 
+            color: #fbbf24 !important; 
+        }
+
+    .book-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 25px;
+    }
+
+    .book-container {
+        background: rgba(255, 255, 255, 0.3);
+        border-radius: 30px;
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        transition: 0.3s ease;
+        cursor: pointer;
+    }
+
+        .book-container:hover {
+            transform: scale(1.05);
+        }
+
+    .book-cover-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .book-detail-overlay {
+        position: absolute;
+        top: 0;
+        right: -100%; 
+        width: 38%;
+        height: 100%;
+        background: #facc15; 
+        border-radius: 40px;
+        padding: 40px;
+        transition: right 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+        z-index: 100;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        box-shadow: -10px 0 30px rgba(0,0,0,0.1);
+    }
+
+        .book-detail-overlay.active {
+            right: 0; 
+        }
+
+    .borrow-btn {
+        background: #3b82f6; 
+        color: white;
+        padding: 12px 50px;
+        border-radius: 50px;
+        border: none;
+        font-weight: 800;
+        margin-top: 25px;
+        cursor: pointer;
+        text-decoration: none;
+    }
+
+    .close-arrow {
+        position: absolute;
+        bottom: 30px;
+        left: 30px;
+        cursor: pointer;
+        font-size: 1.2rem;
+    }
+</style>
+
+<div class="category-nav">
+    @{
+        var categories = new Dictionary<string, string> {
+        { "History", "🏛️" }, { "Non-Fiction", "🌍" }, { "Fiction", "🖋️" }, { "Arts and Music", "🎨" }
+        };
+    }
+    @foreach (var cat in categories)
+    {
+        <a href="@Url.Action("Recommended", "Student", new { category = cat.Key })"
+           class="nav-pill @(Model.SelectedCategory == cat.Key ? "active" : "")">
+            <span>@cat.Value</span> @cat.Key
+        </a>
+    }
+</div>
+
+<div class="recommendation-wrapper">
+    <div class="bubbly-card" style="background: rgba(255, 255, 255, 0.4); padding: 40px; min-height: 700px; border-radius: 40px;">
+        <h2 style="font-weight: 800; margin-bottom: 30px;">Book Recommendation</h2>
+
+        <div class="book-grid">
+            @foreach (var book in Model.RecommendedBooks)
+            {
+                <div style="display: flex; flex-direction: column; align-items: center;"
+                     onclick="showDetails('@book.Title', '@book.BookCoverUrl', '@book.BookId')">
+                    <div class="book-container">
+                        <img src="@book.BookCoverUrl" class="book-cover-img" onerror="this.src='/images/placeholder.jpg'" />
+                    </div>
+                    <p style="margin-top: 10px; font-weight: 700; color: #1e293b;">@book.Title</p>
+                </div>
+            }
+
+            @for (int i = 0; i < (8 - Model.RecommendedBooks.Count); i++)
+            {
+                <div class="book-container" style="background: rgba(255,255,255,0.2);"></div>
+            }
+        </div>
+    </div>
+
+    <div id="sideDetail" class="book-detail-overlay">
+        <img id="detailImg" src="" style="width: 220px; border-radius: 20px; box-shadow: 0 10px 20px rgba(0,0,0,0.2);" />
+        <h1 id="detailTitle" style="margin-top: 25px; font-weight: 900; color: #111827;"></h1>
+        <p id="detailText" style="margin-top: 20px; font-weight: 500; line-height: 1.6; color: #1e293b;">
+            Loading description...
+        </p>
+
+        <a id="borrowLink" href="#" class="borrow-btn">Borrow</a>
+
+        <div class="close-arrow" onclick="hideDetails()">
+            <i class="fa-solid fa-arrow-left"></i>
+        </div>
+    </div>
+</div>
+
+<script>
+    function showDetails(title, img, id) {
+        document.getElementById('detailTitle').innerText = title;
+        document.getElementById('detailImg').src = img;
+        document.getElementById('borrowLink').href = "/Student/Borrow/" + id;
+
+        if(title === "The Little Prince") {
+            document.getElementById('detailText').innerText = "The Little Prince is a philosophical tale about a pilot who crash-lands in the Sahara Desert and meets a young prince from a small asteroid...";
+        } else {
+            document.getElementById('detailText').innerText = "Discover the inspiring story and beautiful illustrations of this educational classic.";
+        }
+
+        document.getElementById('sideDetail').classList.add('active');
+    }
+
+    function hideDetails() {
+        document.getElementById('sideDetail').classList.remove('active');
+    }
+</script>

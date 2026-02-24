@@ -1,0 +1,58 @@
+﻿@model AmazingGraceMVC.Models.Entities.Book
+@{
+    Layout = "~/Views/Shared/Student/_StudentLayout.cshtml";
+}
+
+<style>
+    .details-container {
+        display: grid;
+        grid-template-columns: 1.5fr 1fr; 
+        gap: 30px;
+        margin-top: 20px;
+    }
+
+    .detail-panel {
+        background: #facc15; 
+        border-radius: 50px;
+        padding: 40px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    }
+
+    .borrow-btn {
+        background: #3b82f6; 
+        color: white;
+        padding: 12px 60px;
+        border-radius: 50px;
+        border: none;
+        font-weight: 800;
+        margin-top: 20px;
+        cursor: pointer;
+        text-decoration: none;
+    }
+</style>
+
+<div class="details-container">
+    <div class="bubbly-card" style="background: rgba(255,255,255,0.4); border-radius: 50px; padding: 30px;">
+        <h2 style="font-weight: 800; margin-bottom: 20px;">Book Recommendation</h2>
+    </div>
+
+    <div class="detail-panel">
+        <h2>@Model.Title</h2>
+        <img src="@Model.BookCoverUrl" alt="@Model.Title" />
+        <p>Category: @Model.Category</p>
+        <h1 style="margin-top: 20px; font-weight: 900;">@Model.Title</h1>
+        <p style="margin-top: 20px; line-height: 1.6; font-weight: 500;">
+            The Little Prince is a philosophical tale about a pilot who crash-lands...
+        </p>
+
+        <a href="@Url.Action("Borrow", "Student", new { id = Model.BookId })" class="borrow-btn">Borrow</a>
+
+        <a href="@Url.Action("Recommended", "Student")" style="margin-top: 20px; color: black;">
+            <i class="fa-solid fa-arrow-left"></i>
+        </a>
+    </div>
+</div>

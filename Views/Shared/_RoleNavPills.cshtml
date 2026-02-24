@@ -1,0 +1,66 @@
+﻿@* Views/Shared/_RoleNavPills.cshtml *@
+@{
+    string activePage = ViewData["ActivePage"]?.ToString() ?? "";
+    string role = ViewData["UserRole"]?.ToString() ?? "Student";
+}
+
+<style>
+    .nav-pills {
+        display: flex;
+        gap: 15px;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    .nav-pill {
+        background: rgba(255, 255, 255, 0.4);
+        padding: 12px 30px;
+        border-radius: 50px;
+        text-decoration: none;
+        font-weight: 700;
+        color: white;
+        transition: all 0.3s ease;
+        white-space: nowrap;
+        display: inline-block;
+        text-align: center;
+        min-width: 100px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+
+        .nav-pill:hover {
+            background: rgba(255, 255, 255, 0.7);
+            color: #fbbf24;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .nav-pill.active {
+            background: #5c6bc0 !important;
+            color: #fbbf24 !important;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            transform: translateY(-2px);
+        }
+</style>
+
+<nav class="nav-pills">
+    @if (role == "Admin")
+    {
+        <a href="@Url.Action("Index", "Admin")" class="nav-pill @(activePage == "Home" ? "active" : "")">Home</a>
+        <a href="@Url.Action("ManageUsers", "Admin")" class="nav-pill @(activePage == "Users" ? "active" : "")">Users</a>
+        <a href="@Url.Action("SystemParameters", "Admin")" class="nav-pill @(activePage == "Settings" ? "active" : "")">Settings</a>
+        <a href="@Url.Action("Reports", "Admin")" class="nav-pill @(activePage == "Reports" ? "active" : "")">Reports</a>
+    }
+    else if (role == "Librarian")
+    {
+        <a href="@Url.Action("Index", "Librarian")" class="nav-pill @(activePage == "Home" ? "active" : "")">Home</a>
+        <a href="@Url.Action("ViewInventory", "Librarian")" class="nav-pill @(activePage == "Inventory" ? "active" : "")">Inventory</a>
+        <a href="@Url.Action("Transactions", "Librarian")" class="nav-pill @(activePage == "Transactions" ? "active" : "")">Transactions</a>
+    }
+    else if (role == "Student")
+    {
+        <a href="@Url.Action("Index", "Student")" class="nav-pill @(activePage == "Home" ? "active" : "")">Home</a>
+        <a href="@Url.Action("MyBooks", "Student")" class="nav-pill @(activePage == "MyBooks" ? "active" : "")">My Books</a>
+        <a href="@Url.Action("Recommended", "Student")" class="nav-pill @(activePage == "Recommended" ? "active" : "")">Recommended</a>
+    }
+</nav>

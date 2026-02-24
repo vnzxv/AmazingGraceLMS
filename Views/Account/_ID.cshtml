@@ -1,0 +1,20 @@
+﻿@model AmazingGraceMVC.Models.ViewModels.RegistrationViewModel
+@{
+    var userType = Model?.UserType ?? "Student";
+}
+
+<div class="group">
+    <label style="display:block; margin-bottom:15px; font-weight:700;">
+        What's your @(userType == "Student" ? "student number" : "staff ID")?
+    </label>
+
+    <input asp-for="UserID"
+           class="input-field"
+           placeholder="Enter your ID number"
+           required
+           oninput="checkStep1(this)" />
+
+    <span asp-validation-for="UserID" style="color:#b91c1c; font-size:0.85rem;"></span>
+
+    <button type="button" class="btn-next" id="next1" onclick="goToStep(2)" disabled>Next</button>
+</div>

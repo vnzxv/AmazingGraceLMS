@@ -1,0 +1,81 @@
+﻿@using AmazingGraceMVC.Models.ViewModels
+@model RegistrationViewModel
+
+<div class="form-step-content">
+    <div class="form-group">
+        <label class="input-label">First Name</label>
+        <input asp-for="FirstName" id="FirstName" class="input-field dark-input" placeholder="Enter your first name" />
+    </div>
+
+    <div class="form-group">
+        <label class="input-label">Middle Name (Optional)</label>
+        <input asp-for="MiddleName" id="MiddleName" class="input-field dark-input" placeholder="Enter your middle name" />
+    </div>
+
+    <div class="form-group">
+        <label class="input-label">Last Name</label>
+        <input asp-for="LastName" id="LastName" class="input-field dark-input" placeholder="Enter your last name" />
+    </div>
+
+    @*  bday *@
+    <div class="form-group">
+        <label class="input-label">When is your birthday?</label>
+        <input asp-for="Birthday" type="date" id="Birthday"
+               class="input-field dark-input"
+               onchange="calculateAge()" />
+    </div>
+
+    <div class="form-group">
+        <label class="input-label">Age</label>
+        <input asp-for="Age" id="Age" class="input-field dark-input"
+               placeholder="Your age will appear here" readonly />
+    </div>
+
+    @* if student siya edi may grade level*@
+    @if (Model.UserType == "Student")
+    {
+        <div class="form-group">
+            <label class="input-label">What's your grade level?</label>
+            <input asp-for="GradeLevel" id="GradeLevel" class="input-field dark-input" placeholder="e.g. Grade 10" />
+        </div>
+    }
+
+    <div class="form-group">
+        <label class="input-label">What's your email?</label>
+        <input asp-for="Email" id="Email" class="input-field dark-input" placeholder="Enter your email address" />
+    </div>
+
+    @* pass *@
+    <div class="form-group">
+        <label class="input-label">Create a password</label>
+        <div class="password-wrapper">
+            <input asp-for="Password" type="password" id="Password" class="input-field dark-input" placeholder="Enter your password" />
+            <div class="toggle-password" onclick="toggleVisibility('Password', 'eyeIcon1', 'text1')">
+                <i id="eyeIcon1" class="fa-solid fa-eye"></i>
+                <span id="text1">Show</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label class="input-label">Confirm your password</label>
+        <div class="password-wrapper">
+            <input asp-for="ConfirmPassword" type="password" id="ConfirmPassword" class="input-field dark-input" placeholder="Re-enter your password" />
+            <div class="toggle-password" onclick="toggleVisibility('ConfirmPassword', 'eyeIcon2', 'text2')">
+                <i id="eyeIcon2" class="fa-solid fa-eye"></i>
+                <small style="color:#64748b;">
+                Password must include at least 1 uppercase letter and 1 symbol (e.g. @@, !).
+                </small>
+
+                <span id="text2">Show</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="button-group-column">
+        <button type="button" class="btn-next ready" onclick="goToStep(3)">Next</button>
+        <button type="button" class="btn-back-link" onclick="goToStep(1)">Back</button>
+    </div>
+</div>
+
+          

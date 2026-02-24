@@ -1,0 +1,658 @@
+﻿﻿@using AmazingGraceMVC.Models.Librarian
+@model IEnumerable<BookViewModel>
+
+@{
+    Layout = "~/Views/Shared/Librarian/_LibrarianLayout.cshtml";
+    ViewData["Title"] = "Inventory";
+    ViewData["ActivePage"] = "Inventory";
+}
+
+<style>
+    .alert-success {
+        background: #dcfce7;
+        color: #166534;
+        padding: 12px 18px;
+        border-radius: 10px;
+        font-weight: 800;
+        margin: 0 4rem 16px;
+    }
+
+    .inventory-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 4rem 1.5rem;
+        gap: 20px;
+    }
+
+    .inventory-actions {
+        display: flex;
+        gap: 20px;
+    }
+
+    .action-btn {
+        background: white;
+        padding: 10px 35px;
+        border-radius: 50px;
+        text-decoration: none;
+        color: #111827;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        border: 2px solid transparent;
+        transition: all 0.2s;
+    }
+
+        .action-btn.active {
+            border-color: #5c6bc0;
+        }
+
+        .action-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.1);
+        }
+
+    .btn-import-csv {
+        background: linear-gradient(135deg, #6366f1 0%, #3b82f6 100%);
+        color: white;
+        padding: 10px 28px;
+        border-radius: 50px;
+        font-weight: 700;
+        border: none;
+        cursor: pointer;
+        box-shadow: 0 10px 20px rgba(59,130,246,0.3);
+        transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+        font-size: 0.9rem;
+        white-space: nowrap;
+    }
+
+        .btn-import-csv:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 25px rgba(59,130,246,0.4);
+        }
+
+    .catalog-card {
+        background: white;
+        border-radius: 30px;
+        padding: 2rem;
+        margin: 0 4rem;
+    }
+
+    .catalog-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+    }
+
+    .row-count-badge {
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #64748b;
+        background: #f1f5f9;
+        padding: 8px 18px;
+        border-radius: 50px;
+        white-space: nowrap;
+    }
+
+        .row-count-badge span {
+            color: #0f172a;
+            font-size: 0.95rem;
+        }
+
+    .catalog-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+    }
+
+        .catalog-table th {
+            text-align: left;
+            padding: 15px;
+            background: #e5e7eb;
+            color: #111827;
+            font-weight: 800;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .catalog-table td {
+            padding: 15px;
+            border-bottom: 1px solid #f3f4f6;
+            font-weight: 600;
+            vertical-align: middle;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+    /* Column widths */
+    .col-num {
+        width: 50px;
+        text-align: center;
+    }
+
+    .col-title {
+        width: 280px;
+    }
+
+    .col-author {
+        width: 200px;
+    }
+
+    .col-copies {
+        width: 100px;
+        text-align: center;
+    }
+
+    .col-status {
+        width: 150px;
+    }
+
+    .col-actions {
+        width: 120px;
+    }
+
+    .action-cell {
+        display: flex;
+        gap: 20px;
+        justify-content: flex-start;
+        align-items: center;
+    }
+
+    .icon-link {
+        color: #4b5563;
+        font-size: 1.2rem;
+        transition: 0.2s;
+    }
+
+        .icon-link:hover {
+            transform: scale(1.2);
+            color: #111827;
+        }
+
+        .icon-link.delete:hover {
+            color: #ef4444;
+        }
+
+    /* Pagination */
+    .pagination-wrapper {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        padding-top: 20px;
+        border-top: 2px solid #f1f5f9;
+        margin-top: 12px;
+        flex-wrap: wrap;
+    }
+
+    .pg-btn {
+        min-width: 34px;
+        height: 34px;
+        padding: 0 8px;
+        border-radius: 8px;
+        border: 1.5px solid #e2e8f0;
+        background: white;
+        color: #475569;
+        font-weight: 700;
+        font-size: 0.83rem;
+        cursor: pointer;
+        transition: all 0.18s;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+        .pg-btn:hover:not(:disabled) {
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+        }
+
+        .pg-btn.active {
+            background: #0f172a;
+            color: white;
+            border-color: #0f172a;
+        }
+
+        .pg-btn:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+
+    .pg-dots {
+        color: #94a3b8;
+        font-weight: 700;
+        line-height: 2;
+        padding: 0 2px;
+    }
+
+    /* Import Modal */
+    .modal-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background: rgba(15,23,42,0.55);
+        backdrop-filter: blur(4px);
+        justify-content: center;
+        align-items: center;
+        padding: 16px;
+    }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+    .modal-card {
+        background: #fff;
+        border-radius: 24px;
+        box-shadow: 0 25px 60px rgba(0,0,0,0.25);
+        width: min(580px, 96vw);
+        max-height: 92vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 22px 28px 16px;
+        border-bottom: 2px solid #f1f5f9;
+        flex-shrink: 0;
+    }
+
+        .modal-header h2 {
+            font-size: clamp(1.2rem, 3vw, 1.8rem);
+            font-weight: 900;
+            letter-spacing: -0.5px;
+            color: #0f172a;
+            margin: 0;
+        }
+
+    .modal-body {
+        overflow-y: auto;
+        padding: 20px 28px 28px;
+        flex: 1;
+    }
+
+    .close-btn {
+        font-size: 28px;
+        cursor: pointer;
+        color: #94a3b8;
+        font-weight: bold;
+        line-height: 1;
+        transition: color 0.2s;
+        background: none;
+        border: none;
+        padding: 0;
+    }
+
+        .close-btn:hover {
+            color: #0f172a;
+        }
+
+    .input-group {
+        margin-bottom: 18px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .input-label {
+        font-size: 11px;
+        font-weight: 800;
+        color: #4b5563;
+        margin-bottom: 7px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .param-input {
+        width: 100%;
+        padding: 12px 18px;
+        border-radius: 14px;
+        background: #f8fafc;
+        border: 2px solid #e2e8f0;
+        transition: border-color 0.2s;
+        font-size: 0.9rem;
+    }
+
+        .param-input:focus {
+            outline: none;
+            border-color: #6366f1;
+        }
+
+    .btn-save-primary {
+        background: linear-gradient(135deg, #6366f1, #3b82f6);
+        color: white;
+        padding: 14px;
+        border-radius: 16px;
+        font-weight: 700;
+        border: none;
+        cursor: pointer;
+        width: 100%;
+        margin-top: 16px;
+        font-size: 0.95rem;
+    }
+
+    .import-errors {
+        background: #fef2f2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+        border-radius: 12px;
+        padding: 12px 18px;
+        margin-bottom: 20px;
+        font-size: 0.83rem;
+        line-height: 1.7;
+    }
+
+        .import-errors strong {
+            display: block;
+            margin-bottom: 4px;
+        }
+</style>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div id="successAlert" class="alert-success" style="margin-top:1rem;">
+        @TempData["SuccessMessage"]
+    </div>
+    <script>
+        setTimeout(function () {
+            const el = document.getElementById('successAlert');
+            if (!el) return;
+            el.style.transition = "opacity 300ms ease";
+            el.style.opacity = "0";
+            setTimeout(() => el.remove(), 350);
+        }, 3000);
+    </script>
+}
+
+<div class="inventory-header">
+    <div class="inventory-actions">
+        <a href="@Url.Action("ViewInventory", "Inventory")" class="action-btn active">
+            🔗 View
+        </a>
+        <a href="@Url.Action("AddInventory", "Inventory")" class="action-btn">
+            ⊕ Add
+        </a>
+    </div>
+
+    <button type="button" class="btn-import-csv" id="importBooksBtn">
+        ↑ Import CSV
+    </button>
+</div>
+
+<div class="catalog-card">
+    <div class="catalog-header">
+        <h2 style="font-weight:800;">Book Catalog</h2>
+        <div class="row-count-badge">
+            Showing <span id="rowCountNum">0</span> books
+        </div>
+    </div>
+
+    @if (TempData["ImportError"] != null)
+    {
+        <div class="import-errors">
+            <strong>⚠️ Import failed:</strong>
+            @TempData["ImportError"]
+        </div>
+    }
+
+    @if (TempData["ImportErrors"] != null)
+    {
+        <div class="import-errors">
+            <strong>⚠️ Some rows had errors:</strong>
+            @foreach (var err in TempData["ImportErrors"].ToString().Split(" | "))
+            {
+                <div>• @err</div>
+            }
+        </div>
+    }
+
+    <table class="catalog-table">
+        <thead>
+            <tr>
+                <th class="col-num">#</th>
+                <th class="col-title">Book Title</th>
+                <th class="col-author">Author</th>
+                <th class="col-copies">Total Copies</th>
+                <th class="col-status">Status</th>
+                <th class="col-actions">Actions</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody">
+            @{
+                var bookList = Model.ToList();
+                for (int i = 0; i < bookList.Count; i++)
+                {
+                    var item = bookList[i];
+                    <tr class="book-row">
+                        <td class="col-num" style="font-weight:800; color:#cbd5e1;">
+                            <span class="row-num"></span>
+                        </td>
+                        <td class="col-title" title="@item.Title">@item.Title</td>
+                        <td class="col-author" title="@item.Author">@item.Author</td>
+                        <td class="col-copies" style="text-align:center;">@item.TotalCopies</td>
+                        <td class="col-status">
+                            @if (item.AvailableCopies > 0)
+                            {
+                                <span style="color:green; font-weight:700;">
+                                    Available (@item.AvailableCopies)
+                                </span>
+                            }
+                            else
+                            {
+                                <span style="color:red; font-weight:700;">
+                                    Not Available
+                                </span>
+                            }
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-cell">
+                                <a href="@Url.Action("Edit", "Inventory", new { id = item.BookID })"
+                                   class="icon-link">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                <form asp-action="Delete"
+                                      asp-controller="Inventory"
+                                      asp-route-id="@item.BookID"
+                                      method="post"
+                                      onsubmit="return confirm('Are you sure?');"
+                                      style="display:inline;">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit"
+                                            class="icon-link delete"
+                                            style="background:none; border:none; cursor:pointer;">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+
+    <div class="pagination-wrapper" id="paginationWrapper" style="display:none;"></div>
+</div>
+
+<div id="importBooksModal" class="modal-overlay">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2>Import Books via CSV</h2>
+            <button class="close-btn" onclick="closeImportModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:14px;
+                        padding:16px 18px; margin-bottom:20px; font-size:0.84rem; color:#0369a1;">
+                <strong style="display:block; margin-bottom:8px;">📋 Required CSV columns:</strong>
+                <code style="font-size:0.73rem; word-break:break-all; color:#0f172a; line-height:1.8;">
+                    Title, Author, ISBN, AccessionNo, Category, PublishingHouse, CopyrightYear, DeweyDecimal, PhysicalFeature, Classification, Summary, TotalCopies, BookCoverUrl
+                </code>
+                <ul style="margin:10px 0 0; padding-left:16px; color:#475569;
+                           font-size:0.77rem; line-height:1.9;">
+                    <li><strong>Title, Author</strong> — required</li>
+                    <li><strong>TotalCopies</strong> — required (number of copies)</li>
+                    <li><strong>ISBN, AccessionNo, Category</strong> — optional but recommended</li>
+                    <li><strong>BookCoverUrl</strong> — optional URL to cover image</li>
+                    <li>All other fields optional</li>
+                    <li>Duplicate ISBN/AccessionNo will be skipped automatically</li>
+                </ul>
+                <a href="#" onclick="downloadBooksTemplate(event)"
+                   style="display:inline-block; margin-top:12px; color:#0369a1;
+                          font-weight:700; font-size:0.82rem; text-decoration:underline;">
+                    ⬇ Download blank template
+                </a>
+            </div>
+
+            <form asp-controller="Inventory" asp-action="ImportBooks" method="post"
+                  enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <div class="input-group">
+                    <label class="input-label">Select CSV File</label>
+                    <input type="file" name="csvFile" accept=".csv" class="param-input"
+                           style="padding:10px 16px; cursor:pointer;"
+                           onchange="updateFileName(this)" />
+                    <small id="fileNameDisplay"
+                           style="color:#64748b; font-size:0.78rem; margin-top:6px;"></small>
+                </div>
+                <button type="submit" class="btn-save-primary">
+                    ↑ Upload &amp; Import
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+
+            @if (TempData["ImportError"] != null || TempData["ImportErrors"] != null)
+            {
+                        <text>
+                        setTimeout(() => {
+                            document.getElementById('importBooksModal')?.classList.add('show');
+                        }, 100);
+                        </text>
+            }
+
+            const PAGE_SIZE = 10;
+            let currentPage = 1;
+
+            function getRows() {
+                return Array.from(document.querySelectorAll('.book-row'));
+            }
+
+            function renderPage() {
+                const rows = getRows();
+                const total = rows.length;
+                const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+                if (currentPage > totalPages) currentPage = totalPages;
+
+                rows.forEach(r => r.style.display = 'none');
+                const start = (currentPage - 1) * PAGE_SIZE;
+                rows.slice(start, start + PAGE_SIZE).forEach((row, idx) => {
+                    row.style.display = 'table-row';
+                    const n = row.querySelector('.row-num');
+                    if (n) n.textContent = start + idx + 1;
+                });
+
+                const badge = document.getElementById('rowCountNum');
+                if (badge) badge.textContent = total;
+
+                renderPagination(totalPages, total);
+            }
+
+            function renderPagination(totalPages, total) {
+                const wrapper = document.getElementById('paginationWrapper');
+                if (!wrapper) return;
+
+                if (total <= PAGE_SIZE) {
+                    wrapper.style.display = 'none';
+                    return;
+                }
+
+                wrapper.style.display = 'flex';
+                wrapper.innerHTML = '';
+
+                const addBtn = (label, targetPage, isActive, isDisabled) => {
+                    const b = document.createElement('button');
+                    b.className = 'pg-btn' + (isActive ? ' active' : '');
+                    b.textContent = label;
+                    b.disabled = isDisabled;
+                    if (!isDisabled && !isActive)
+                        b.addEventListener('click', () => { currentPage = targetPage; renderPage(); });
+                    wrapper.appendChild(b);
+                };
+
+                const addDots = () => {
+                    const s = document.createElement('span');
+                    s.className = 'pg-dots';
+                    s.textContent = '...';
+                    wrapper.appendChild(s);
+                };
+
+                addBtn('‹', currentPage - 1, false, currentPage === 1);
+
+                if (totalPages <= 7) {
+                    for (let p = 1; p <= totalPages; p++)
+                        addBtn(p, p, p === currentPage, false);
+                } else {
+                    addBtn(1, 1, currentPage === 1, false);
+                    if (currentPage > 3) addDots();
+                    const rs = Math.max(2, currentPage - 1);
+                    const re = Math.min(totalPages - 1, currentPage + 1);
+                    for (let p = rs; p <= re; p++) addBtn(p, p, p === currentPage, false);
+                    if (currentPage < totalPages - 2) addDots();
+                    addBtn(totalPages, totalPages, currentPage === totalPages, false);
+                }
+
+                addBtn('›', currentPage + 1, false, currentPage === totalPages);
+            }
+
+            window.closeImportModal = function() {
+                document.getElementById('importBooksModal')?.classList.remove('show');
+            };
+
+            window.updateFileName = function(input) {
+                const d = document.getElementById('fileNameDisplay');
+                if (d) d.textContent = input.files[0]?.name ?? '';
+            };
+
+            window.downloadBooksTemplate = function(e) {
+                e.preventDefault();
+                const rows = [
+                    'Title,Author,ISBN,AccessionNo,Category,PublishingHouse,CopyrightYear,DeweyDecimal,PhysicalFeature,Classification,Summary,TotalCopies,BookCoverUrl',
+                    'The Great Gatsby,F. Scott Fitzgerald,978-0-7432-7356-5,ACC-001,Fiction,Scribner,1925,813.52,Paperback,Novel,"A classic American novel about the Jazz Age",3,https://example.com/gatsby.jpg',
+                    'To Kill a Mockingbird,Harper Lee,978-0-06-112008-4,ACC-002,Fiction,HarperCollins,1960,813.54,Hardcover,Novel,"A gripping tale of racial injustice",5,',
+                    'Introduction to Algorithms,Thomas H. Cormen,978-0-262-03384-8,ACC-003,Computer Science,MIT Press,2009,005.1,Hardcover,Textbook,"Comprehensive guide to algorithms",2,'
+                ];
+                const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+                const a = Object.assign(document.createElement('a'), {
+                    href: URL.createObjectURL(blob),
+                    download: 'import_books_template.csv'
+                });
+                a.click();
+            };
+
+            document.getElementById('importBooksBtn')?.addEventListener('click', function() {
+                document.getElementById('importBooksModal')?.classList.add('show');
+            });
+
+            document.getElementById('importBooksModal')?.addEventListener('click', function(e) {
+                if (e.target === this) this.classList.remove('show');
+            });
+
+            renderPage();
+        });
+    </script>
+}

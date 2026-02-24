@@ -1,0 +1,48 @@
+﻿﻿
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Amazing Grace LMS</title>
+
+    <link rel="icon" type="image/x-icon" href="~/images/IcoLogo.ico" />
+    <link rel="shortcut icon" type="image/x-icon" href="~/images/IcoLogo.ico" />
+
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+
+    <style>
+        body {
+            margin: 0;
+            background: url('/images/background.png') no-repeat center center fixed;
+            background-size: cover;
+            font-family: 'Inter', sans-serif;
+        }
+
+        main {
+            padding: 2rem 4rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        html, body {
+            overflow-x: hidden;
+        }
+    </style>
+</head>
+<body>
+    @{
+        ViewData["UserRole"] = "Student";
+    }
+
+    @await Html.PartialAsync("_GlobalHeader")
+
+    <main role="main">
+        @RenderBody()
+    </main>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

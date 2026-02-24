@@ -1,0 +1,209 @@
+﻿using AmazingGraceMVC.Areas.Identity.Data;
+using AmazingGraceMVC.Data;
+using AmazingGraceMVC.Models;
+using AmazingGraceMVC.Models.Entities;
+using AmazingGraceMVC.Models.Librarian;
+using AmazingGraceMVC.Models.ViewModels;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.Collections.Generic;
+using System.IO;
+
+namespace AmazingGraceMVC.Controllers
+{
+    public class LibrarianController : Controller
+    {
+        private readonly AmazingGraceMVCContext _context;
+        private readonly UserManager<AmazingGraceMVCUser> _userManager;
+        public LibrarianController(AmazingGraceMVCContext context, UserManager<AmazingGraceMVCUser> userManager)
+        {
+            _context = context;
+            _userManager = userManager;
+        }
+        public async Task<IActionResult> Index()
+        {
+            var model = new LibrarianDashboardViewModel();
+
+            // Totals
+            model.TotalBooks = await _context.Books.CountAsync();
+            model.TotalStudents = await _context.Users.CountAsync(u => u.UserType == "Student");
+            model.TotalLibrarians = await _context.Users.CountAsync(u => u.UserType == "Librarian");
+
+            // Loans
+            model.Loans = await _context.Loans
+                .Include(l => l.Book)
+                .Include(l => l.User)
+                .Select(l => new LoanInfo
+                {
+                    BorrowerName = $"{l.User.FirstName} {l.User.LastName}",
+                    BookTitle = l.Book.Title,
+                    BorrowDate = l.BorrowedAt,
+                    DueDate = l.DueAt ?? DateTime.MinValue,
+                    IsReturned = l.Status.Equals("Returned", StringComparison.OrdinalIgnoreCase)
+                })
+                .ToListAsync();
+
+            // Suggestions — compare enum values, not strings
+            model.ApprovedOrRejectedSuggestions = await _context.BookSuggestions
+                .Include(s => s.User)
+                .Where(s => s.Status == SuggestionStatus.Approved || s.Status == SuggestionStatus.Rejected)
+                .ToListAsync();
+
+            return View(model);
+        }
+        public IActionResult Transactions(string search, string filter)
+        {
+            ViewData["ActivePage"] = "Transactions";
+            ViewData["CurrentFilter"] = filter;
+            ViewData["UserRole"] = "Librarian";
+            ViewData["UserName"] = _userManager.GetUserName(User);
+
+            var loansQuery = _context.Loans
+                .Include(l => l.User)
+                .Include(l => l.Book)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                search = search.ToLower();
+
+                loansQuery = loansQuery.Where(l =>
+                    l.User.FirstName.ToLower().Contains(search) ||
+                    l.User.LastName.ToLower().Contains(search) ||
+                    l.Book.Title.ToLower().Contains(search)
+                );
+            }
+                var loans = loansQuery
+                .Select(l => new TransactionViewModel
+                {
+                    Id = l.LoanId,
+                    BorrowerName = l.User.FirstName + " " + l.User.LastName,
+                    BookTitle = l.Book.Title,
+                    DateIssued = l.BorrowedAt,
+                    DueDate = l.DueAt ?? DateTime.MinValue,
+                    Status = l.Status 
+                })
+                .ToList();
+
+            loans = filter switch
+            {
+                "Pending" => loans.Where(l => l.IsPending).ToList(),
+                "DueToday" => loans.Where(l => l.IsDueToday).ToList(),
+                "Overdue" => loans.Where(l => l.IsOverdue).ToList(),
+                "Returned" => loans.Where(l => l.IsReturned).ToList(),
+                _ => loans
+            };
+            return View(loans);
+        }
+        public async Task<IActionResult>ViewInventory(string search)
+        {
+            ViewData["UserName"] = "Sabrina";
+            ViewData["UserRole"] = "Librarian";
+            ViewData["ActivePage"] = "ViewInventory";
+            var booksQuery = _context.Books.AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                search = search.ToLower();
+                booksQuery = booksQuery.Where(b =>
+                    b.Title.ToLower().Contains(search) ||
+                    b.Author.ToLower().Contains(search) ||
+                    (b.AccessionNo != null && b.AccessionNo.ToLower().Contains(search)) ||
+                    (b.Isbn != null && b.Isbn.ToLower().Contains(search))
+                );
+            }
+            var books = await booksQuery
+                .Select(b => new BookViewModel
+                {
+                    BookID = b.BookId,
+                    Title = b.Title,
+                    Author = b.Author,
+                    AccessionNo = b.AccessionNo,
+                    Genre = b.Category,
+                    TotalCopies = b.TotalCopies,
+                    AvailableCopies = b.AvailableCopies,
+                    BookCoverUrl = b.BookCoverUrl
+                })
+                .ToListAsync();
+            return View(books);
+        }
+        public IActionResult AddInventory()
+        {
+            return RedirectToAction("AddInventory", "Inventory");
+        }
+        public IActionResult Edit(string id)
+        {
+            if (!int.TryParse(id, out var bookId))
+                return BadRequest("Invalid book id.");
+            return RedirectToAction("Edit", "Inventory", new { id = bookId });
+        }
+        [HttpPost]
+        public IActionResult ActiveLoans()
+        {
+            var loans = _context.Loans
+                .Include(l => l.Book)
+                .Include(l => l.User)
+                .Where(l => l.Status == "active")
+                .ToList();
+            return View(loans);
+        }
+        [HttpGet]
+        public IActionResult Search(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return RedirectToAction("ViewInventory", "Inventory");
+
+            query = query.Trim().ToLower();
+            var bookExists = _context.Books.Any(b =>
+                b.Title.ToLower().Contains(query) ||
+                b.Author.ToLower().Contains(query) ||
+                (b.AccessionNo != null && b.AccessionNo.ToLower().Contains(query)) ||
+                (b.Isbn != null && b.Isbn.ToLower().Contains(query))
+            );
+
+            if (bookExists)
+            {
+                return RedirectToAction("ViewInventory", "Inventory", new { search = query });
+            }
+            var transactionExists = _context.Loans
+                .Include(l => l.User)
+                .Include(l => l.Book)
+                .Any(l =>
+                    l.User.FirstName.ToLower().Contains(query) ||
+                    l.User.LastName.ToLower().Contains(query) ||
+                    l.Book.Title.ToLower().Contains(query)
+                );
+
+            if (transactionExists)
+            {
+                return RedirectToAction("Transactions", new { search = query });
+            }
+
+            TempData["ErrorMessage"] = "No matching inventory or transaction found.";
+            return RedirectToAction("ViewInventory", "Inventory");
+        }
+        public async Task<IActionResult> ManageSuggestions()
+        {
+            var suggestions = await _context.BookSuggestions
+                .Include(s => s.User) 
+                .OrderByDescending(s => s.CreatedAt)
+                .ToListAsync();
+
+            return View(suggestions);
+        }
+        [HttpPost]
+        public IActionResult MarkReturned(int loanId)
+        {
+            var loan = _context.Loans.Find(loanId);
+            if (loan != null)
+            {
+                loan.Status = "Returned";
+                loan.ReturnedAt = DateTime.Now;
+                _context.SaveChanges();
+            }
+
+            return RedirectToAction("Transactions");
+        }
+    }
+}

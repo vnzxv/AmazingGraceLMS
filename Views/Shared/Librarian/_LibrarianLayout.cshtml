@@ -1,0 +1,39 @@
+﻿﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Amazing Grace Library</title>
+
+    <link rel="icon" type="image/x-icon" href="~/images/IcoLogo.ico" />
+    <link rel="shortcut icon" type="image/x-icon" href="~/images/IcoLogo.ico" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        body {
+            margin: 0;
+            background: url('/images/background.png') no-repeat center center fixed;
+            background-size: cover;
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+        }
+
+        main {
+            padding: 2rem 4rem 4rem;
+        }
+
+        header {
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+    @await Html.PartialAsync("_GlobalHeader")
+
+    <main>
+        @RenderBody()
+    </main>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

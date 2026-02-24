@@ -1,0 +1,331 @@
+﻿@model AmazingGraceMVC.Models.ViewModels.LoginViewModel
+@{
+    ViewData["Title"] = "Login - Library Management";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/x-icon" href="~/images/IcoLogo.ico" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            min-height: 100vh;
+        }
+
+        .container {
+            display: flex;
+            min-height: 100vh;
+            width: 100%;
+        }
+
+        /* Left panel */
+        .left-panel {
+            flex: 1.2;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 4rem 2rem;
+        }
+
+        .school-logo {
+            width: 320px;
+            height: auto;
+            margin-bottom: 2.5rem;
+        }
+
+        .welcome-title {
+            font-size: 4.5rem;
+            font-weight: 900;
+            color: #000;
+            text-align: center;
+            line-height: 1;
+            text-transform: uppercase;
+        }
+
+        .subtitle {
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: #000;
+            text-align: center;
+            max-width: 550px;
+            margin-top: 2rem;
+        }
+
+        /* Right panel */
+        .right-panel {
+            flex: 1;
+            background: #1e3a8a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .school-building {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.5;
+            mix-blend-mode: overlay;
+            pointer-events: none;
+        }
+
+        /* Card */
+        .login-card {
+            background: white;
+            border-radius: 12px;
+            padding: 3rem 2.5rem;
+            width: 100%;
+            max-width: 440px;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+            position: relative;
+            z-index: 10;
+            margin-bottom: 1.5rem;
+        }
+
+        .user-icon {
+            width: 64px;
+            height: 64px;
+            background: white;
+            border: 2px solid #d1d5db;
+            border-radius: 50%;
+            margin: 0 auto 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+            .user-icon svg {
+                width: 32px;
+                height: 32px;
+                stroke: #9ca3af;
+            }
+
+        /* ── Error summary — INSIDE the card ── */
+        .error-summary {
+            background: #fef2f2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+            border-radius: 8px;
+            padding: 10px 14px;
+            margin-bottom: 1.2rem;
+            font-size: 0.85rem;
+            text-align: center;
+        }
+
+            .error-summary ul {
+                list-style: none;
+                padding: 0;
+                margin: 0;
+            }
+
+        /* Form */
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-label {
+            display: block;
+            color: #9ca3af;
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .toggle-password {
+            position: absolute;
+            right: 12px;
+            cursor: pointer;
+            color: #9ca3af;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.85rem;
+            user-select: none;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 0.8rem 3.5rem 0.8rem 1rem;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+        }
+
+            .form-input:focus {
+                outline: none;
+                border-color: #1e3a8a;
+                box-shadow: 0 0 0 3px rgba(30,58,138,0.1);
+            }
+
+            .form-input.input-error {
+                border-color: #ef4444;
+            }
+
+        .login-button {
+            width: 100%;
+            padding: 0.9rem;
+            background: #d1d5db;
+            color: #4b5563;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-top: 0.5rem;
+        }
+
+            .login-button:hover {
+                background: #1e3a8a;
+                color: white;
+            }
+
+        .create-link {
+            color: #1e3a8a;
+            font-weight: bold;
+            text-decoration: none;
+            margin-left: 5px;
+            transition: color 0.2s;
+        }
+
+            .create-link:hover {
+                text-decoration: underline;
+                color: #1e40af;
+            }
+
+        @@media (max-width: 1024px) {
+            .container {
+                flex-direction: column;
+            }
+
+            .left-panel {
+                padding: 3rem 1rem;
+            }
+
+            .welcome-title {
+                font-size: 3rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="left-panel">
+            <img class="school-logo" src="~/images/school logo.png" alt="Amazing Grace School Logo"
+                 onerror="this.src='https://via.placeholder.com/300?text=AGS+Logo'" />
+            <div class="welcome-title">WELCOME TO THE<br>LIBRARY</div>
+            <p class="subtitle">A library is a treasure chest of knowledge. Explore and enjoy your adventure today!</p>
+        </div>
+
+        <div class="right-panel">
+            <img class="school-building" src="~/images/school picture.png" alt="Background" />
+
+            <div class="login-card">
+                <div class="user-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                         stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                              d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                    </svg>
+                </div>
+
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="error-summary">
+                        <ul>
+                            @foreach (var error in ViewData.ModelState.Values
+                                                    .SelectMany(v => v.Errors)
+                                                    .Select(e => e.ErrorMessage)
+                                                    .Where(m => !string.IsNullOrWhiteSpace(m)))
+                            {
+                                <li>@error</li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                <form asp-controller="Account" asp-action="Login" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="form-group">
+                        <label class="form-label">Email</label>
+                        <div class="input-wrapper">
+                            <input asp-for="Email"
+                                   id="LoginUser"
+                                   class="form-input @(!ViewData.ModelState.IsValid ? "input-error" : "")"
+                                   placeholder="Enter your email"
+                                   autocomplete="email" />
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Password</label>
+                        <div class="input-wrapper">
+                            <input asp-for="Password"
+                                   type="password"
+                                   id="Password"
+                                   class="form-input @(!ViewData.ModelState.IsValid ? "input-error" : "")"
+                                   placeholder="Enter your password"
+                                   autocomplete="current-password" />
+                            <div class="toggle-password" onclick="togglePassword()">
+                                <i id="eyeIcon" class="fa-solid fa-eye"></i>
+                                <span id="eyeText">Show</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="login-button">Log In</button>
+
+                    <div style="margin-top:1.5rem; text-align:center; font-size:0.85rem;">
+                        <span style="color:#6b7280;">Don't have an account?</span>
+                        <a asp-controller="Account" asp-action="Selection" class="create-link">
+                            Create Account
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        function togglePassword() {
+            const input   = document.getElementById('Password');
+            const icon    = document.getElementById('eyeIcon');
+            const text    = document.getElementById('eyeText');
+            const isPass  = input.type === 'password';
+            input.type    = isPass ? 'text' : 'password';
+            icon.className = isPass ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+            text.innerText = isPass ? 'Hide' : 'Show';
+        }
+    </script>
+</body>
+</html>

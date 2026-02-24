@@ -1,0 +1,195 @@
+﻿@using AmazingGraceMVC.Models.Librarian
+@model BookViewModel
+@{
+    Layout = "~/Views/Shared/Librarian/_LibrarianLayout.cshtml";
+    ViewData["ActivePage"] = "Inventory";
+}
+
+<style>
+ .validation-summary { color: #b91c1c; font-weight: 700; margin-bottom: 16px; }
+.field-error { color: #b91c1c; font-size: 0.9rem; margin-left: 200px; }
+.input-validation-error { border: 2px solid #b91c1c !important; background: #fee2e2; }
+.alert-success { background:#dcfce7; color:#166534; padding:12px 18px; border-radius:10px; font-weight:800; margin-bottom:16px; }
+
+    .inventory-actions {
+        display: flex;
+        gap: 20px;
+        padding: 0 4rem 1.5rem;
+    }
+
+    .action-btn {
+        background: white;
+        padding: 10px 35px;
+        border-radius: 50px;
+        text-decoration: none;
+        color: #111827;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+    }
+
+        .action-btn.active {
+            border: 2px solid #5c6bc0;
+        }
+
+    .inventory-form-container {
+        display: grid;
+        grid-template-columns: 1.5fr 1fr;
+        gap: 40px;
+        align-items: start;
+    }
+
+    .scrollable-inputs {
+        max-height: 550px; 
+        overflow-y: auto;
+        padding-right: 20px;
+    }
+        .scrollable-inputs::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .scrollable-inputs::-webkit-scrollbar-thumb {
+            background: #d1d5db;
+            border-radius: 10px;
+        }
+
+    .input-row {
+        display: flex;
+        align-items: center;
+        margin-bottom: 12px;
+    }
+
+        .input-row label {
+            width: 180px;
+            font-weight: 800;
+            font-size: 1.1rem;
+            text-align: right;
+            margin-right: 20px;
+        }
+
+    .input-field {
+        flex: 1;
+        padding: 12px;
+        background: #d1d5db; 
+        border: none;
+        border-radius: 4px;
+        font-weight: 600;
+    }
+</style>
+
+<div class="inventory-actions">
+    
+    <a href="@Url.Action("ViewInventory", "Inventory")"
+       class="action-btn @(ViewData["InventoryTab"]?.ToString() == "View" ? "active" : "")">
+        🔗 View
+    </a>
+
+    <a href="@Url.Action("AddInventory", "Inventory")"
+       class="action-btn @(ViewData["InventoryTab"]?.ToString() == "Add" ? "active" : "")">
+        ⊕ Add
+    </a>
+
+</div>
+
+<div asp-validation-summary="All" class="validation-summary"></div>
+
+<div class="white-card">
+    <form asp-controller="Inventory" asp-action="AddInventory" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+
+        <div class="inventory-form-container">
+
+            <div class="scrollable-inputs">
+
+                <div class="input-row">
+                    <label>Title :</label>
+                    <input asp-for="Title" class="input-field" />
+                </div>
+
+                <div class="input-row">
+                    <label>Author :</label>
+                    <input asp-for="Author" class="input-field" />
+                </div>
+
+                <div class="input-row">
+                    <label>ISBN :</label>
+                    <input asp-for="Isbn" class="input-field" />
+                </div>
+
+                <div class="input-row">
+                    <label>Publishing House :</label>
+                    <input asp-for="PublishingHouse" class="input-field" />
+                </div>
+
+                <div class="input-row">
+                    <label>Copyright Year :</label>
+                    <input asp-for="CopyrightYear" class="input-field" />
+                </div>
+
+                <div class="input-row">
+                    <label>Physical feature :</label>
+                    <select asp-for="PhysicalFeature" class="input-field">
+                        <option value="">-- Select --</option>
+                        <option value="Paper">Paper</option>
+                        <option value="Hardbound">Hardbound</option>
+                        <option value="Paperback">Paperback</option>
+                        <option value="Spiral-bound">Spiral-bound</option>
+                    </select>
+                </div>
+
+                <div class="input-row">
+                    <label>Accession no. :</label>
+                    <input asp-for="AccessionNo" class="input-field" />
+                </div>
+
+                <div class="input-row">
+                    <label>Genre :</label>
+                    <input asp-for="Genre" class="input-field" />
+                </div>
+
+                <div class="input-row">
+                    <label>Dewey Decimal :</label>
+                    <input asp-for="DeweyDecimal" class="input-field" />
+                </div>
+
+                <div class="input-row">
+                    <label>No. of copies :</label>
+                    <input asp-for="NumCopies" type="number" class="input-field" min="1" />
+                </div>
+
+                <div class="input-row">
+                    <label>Classification :</label>
+                    <select asp-for="Classification" class="input-field">
+                        <option value="">-- Select --</option>
+                        <option value="Textbook">Textbook</option>
+                        <option value="Newspaper">Newspaper</option>
+                        <option value="Reference Material">Reference Material</option>
+                        <option value="Magazine">Magazine</option>
+                        <option value="Journal">Journal</option>
+                        <option value="Thesis">Thesis</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+
+                <div class="input-row">
+                    <label>Book Summary :</label>
+                    <textarea asp-for="Summary" class="input-field" rows="4"
+                              style="resize: vertical; min-height: 110px;"></textarea>
+                </div>
+
+            </div> <!-- ✅ CLOSE scrollable-inputs -->
+
+            <div class="cover-section">
+                @await Html.PartialAsync("~/Views/Shared/Librarian/_BookUploadZone.cshtml")
+                <button type="submit"
+                        style="margin-top:40px; width:100%; padding:15px; background:#5c6bc0; color:white; border:none; border-radius:50px; font-weight:800; cursor:pointer;">
+                    SAVE BOOK
+                </button>
+            </div>
+
+        </div> <!-- ✅ CLOSE inventory-form-container -->
+
+    </form> <!-- ✅ CLOSE form -->
+</div> <!-- ✅ CLOSE white-card -->

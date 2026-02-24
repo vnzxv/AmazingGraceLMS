@@ -1,0 +1,119 @@
+@using AmazingGraceMVC.Models.Student
+@model List<AmazingGraceMVC.Models.Student.BorrowedBook>
+
+@{
+    Layout = "~/Views/Shared/Student/_StudentLayout.cshtml";
+    ViewData["Title"] = "My Borrowed Books";
+}
+
+<style>
+    .category-nav {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 30px;
+        padding-left: 10px;
+    }
+
+    .category-pill {
+        background: rgba(255, 255, 255, 0.6);
+        padding: 10px 25px;
+        border-radius: 50px;
+        text-decoration: none;
+        font-weight: 700;
+        color: #1e293b;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        transition: 0.3s;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        white-space: nowrap;
+    }
+
+        .category-pill:hover {
+            background: rgba(255, 255, 255, 0.9);
+            transform: translateY(-2px);
+        }
+
+    .borrow-card {
+        background: rgba(255, 255, 255, 0.4);
+        backdrop-filter: blur(15px);
+        border-radius: 50px;
+        padding: 60px;
+        min-height: 500px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        position: relative;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+    }
+
+    .card-header-text {
+        font-weight: 800;
+        font-size: 1.5rem;
+        color: #111827;
+        margin-bottom: 30px;
+    }
+
+    .empty-state-text {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 1.4rem;
+        font-weight: 700;
+        color: #4b5563;
+    }
+
+    .back-arrow {
+        position: absolute;
+        bottom: 40px;
+        right: 40px;
+        font-size: 1.5rem;
+        color: #1e293b;
+        cursor: pointer;
+        transition: 0.2s;
+        text-decoration: none;
+    }
+
+        .back-arrow:hover {
+            transform: translateX(-5px);
+        }
+</style>
+
+<div class="category-nav">
+    <a href="#" class="category-pill">🏛️ History</a>
+    <a href="#" class="category-pill">🌍 Non-Fiction</a>
+    <a href="#" class="category-pill">🖋️ Fiction</a>
+    <a href="#" class="category-pill">🎨 Arts and Music</a>
+</div>
+
+
+<div class="borrow-card">
+    <div class="card-header-text">Book Borrowing Summary</div>
+
+    <div class="active-loan-display" style="display: flex; flex-wrap: wrap; gap: 20px; padding: 20px;">
+        @if (Model != null && Model.Any())
+        {
+            @foreach (var book in Model)
+            {
+                <div class="bubbly-card" style="background: rgba(255, 255, 255, 0.8); width: 450px; display: flex; gap: 20px; padding: 20px; border-radius: 40px; margin-bottom: 15px;">
+                    @* Use @book.ImagePath to show the actual borrowed book image *@
+                    <img src="@book.ImagePath" style="width: 120px; border-radius: 20px; object-fit: cover;" onerror="this.src='/images/default_book.jpg';" />
+
+                    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center;">
+                        <span style="background: #cbd5e1; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 800; align-self: flex-start; margin-bottom: 10px;">@book.Title</span>
+                        <p style="margin: 0; font-weight: 700; color: #1e293b;">Active Loan</p>
+                        <p style="margin-top: 15px; color: #ef4444; font-weight: 800; font-size: 0.8rem;">Due: @book.DueDate.ToString("MMMM dd, yyyy")</p>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="empty-state-text">You haven't borrowed any books yet!</div>
+        }
+    </div>
+</div>
+
+<a href="@Url.Action("Index", "Student")" class="back-arrow">
+    <i class="fa-solid fa-arrow-left"></i>
+</a>
+</div>

@@ -1,0 +1,346 @@
+﻿@* _ProfileModal.cshtml *@
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+
+
+<style>
+    * {
+        box-sizing: border-box;
+    }
+
+    .profile-modal-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.7);
+        backdrop-filter: blur(6px);
+        z-index: 999999;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .profile-modal-card {
+        background: #fff;
+        width: 100%;
+        max-width: 600px;
+        max-height: 90vh; 
+        border-radius: 24px;
+        box-shadow: 0 25px 50px rgba(0,0,0,.4);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        margin: 20px;
+    }
+
+    .profile-modal-header {
+        padding: 20px 24px;
+        border-bottom: 1px solid #e5e7eb;
+        text-align: center;
+        background: white;
+        position: relative;
+        flex-shrink: 0; 
+    }
+
+        .profile-modal-header h2 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 800;
+            color: #111827;
+        }
+
+    .profile-modal-close {
+        position: absolute;
+        right: 18px;
+        top: 18px;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: none;
+        background: #f3f4f6;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #6b7280;
+    }
+
+    .modal-form-wrapper {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        overflow: hidden;
+    }
+
+    .profile-modal-body {
+        padding: 20px;
+        overflow-y: auto; 
+        flex: 1;
+        background: #f9fafb;
+    }
+
+        .profile-modal-body::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        .profile-modal-body::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        .profile-modal-body::-webkit-scrollbar-thumb {
+            background: #6366f1;
+            border-radius: 10px;
+            border: 2px solid #f1f1f1;
+        }
+
+    .profile-modal-footer {
+        padding: 16px 20px;
+        background: white;
+        border-top: 1px solid #e5e7eb;
+        flex-shrink: 0; 
+    }
+
+    .profile-section-card {
+        background: white;
+        border: 1px solid #e5e7eb;
+        border-radius: 16px;
+        margin-bottom: 16px;
+        overflow: hidden;
+    }
+
+    .section-trigger {
+        width: 100%;
+        padding: 14px 18px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: white;
+        border: none;
+        cursor: pointer;
+    }
+
+    .section-title-text {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        font-size: 14px;
+        color: #374151;
+    }
+
+    .section-content {
+        padding: 0 18px 18px;
+    }
+
+    .profile-field-group {
+        margin-bottom: 16px;
+    }
+
+    .profile-field-label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 4px;
+        color: #6b7280;
+    }
+
+    .profile-field-input {
+        width: 100%;
+        padding: 10px 14px;
+        border-radius: 10px;
+        border: 1px solid #d1d5db;
+        font-size: 14px;
+    }
+
+        .profile-field-input[readonly] {
+            background-color: #f3f4f6;
+            color: #9ca3af;
+            cursor: not-allowed;
+        }
+
+    .password-input-container {
+        position: relative;
+        width: 100%;
+    }
+
+    .password-toggle-icon {
+        position: absolute;
+        right: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        cursor: pointer;
+        font-size: 16px;
+        user-select: none;
+    }
+
+    .profile-pic-upload {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+
+    .profile-pic-preview {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid #e5e7eb;
+    }
+
+    .profile-submit-btn {
+        width: 100%;
+        padding: 14px;
+        border-radius: 12px;
+        border: none;
+        background: #6366f1;
+        color: white;
+        font-weight: 700;
+        cursor: pointer;
+        transition: 0.2s;
+    }
+
+        .profile-submit-btn:hover {
+            background: #4f46e5;
+        }
+
+    #password-fields {
+        display: none;
+    }
+</style>
+
+<div class="profile-modal-overlay" id="profileModal" onclick="if(event.target === this) closeProfileModal()">
+    <div class="profile-modal-card">
+        <div class="profile-modal-header">
+            <h2>Edit Profile</h2>
+            <button type="button" class="profile-modal-close" onclick="closeProfileModal()">&times;</button>
+        </div>
+
+        <form class="modal-form-wrapper" method="post" action="@Url.Action("UpdateProfile", "Account")" enctype="multipart/form-data">
+            <div class="profile-modal-body">
+                <div class="profile-section-card">
+                    <div class="section-trigger" style="cursor: default;">
+                        <span class="section-title-text"><i class="fas fa-user-circle"></i> Account Details</span>
+                    </div>
+                    <div class="section-content">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 16px;">
+                            <div class="profile-field-group">
+                                <label class="profile-field-label">Full Name</label>
+                                <input type="text" class="profile-field-input" value="@(ViewData["FullName"] ?? "Name")" readonly />
+                            </div>
+                            <div class="profile-field-group">
+                                <label class="profile-field-label">Email Address</label>
+                                <input type="email" class="profile-field-input" value="@(ViewData["Email"] ?? "Email")" readonly />
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 16px;">
+                            <div class="profile-field-group">
+                                <label class="profile-field-label">Birthday</label>
+                                <input type="date" name="Birthday" class="profile-field-input" value="@(ViewData["Birthday"] ?? "")" onchange="calculateAge(this.value)" />
+                            </div>
+                            <div class="profile-field-group">
+                                <label class="profile-field-label">Age</label>
+                                <input type="text" id="userAge" class="profile-field-input" value="@(ViewData["Age"] ?? "")" readonly />
+                            </div>
+                        </div>
+
+                        @if (ViewData["UserRole"]?.ToString() == "Student")
+                        {
+                            <div class="profile-field-group">
+                                <label class="profile-field-label">Grade Level</label>
+                                <input type="text" class="profile-field-input" value="@(ViewData["GradeLevel"] ?? "Not Specified")" readonly />
+                            </div>
+                        }
+
+                        <div class="profile-field-group">
+                            <label class="profile-field-label">Display Name / Username</label>
+                            <input type="text" name="DisplayName" class="profile-field-input" value="@(ViewData["DisplayName"] ?? "")" placeholder="Enter display name" />
+                        </div>
+
+                        <div class="profile-field-group">
+                            <label class="profile-field-label">Profile Picture</label>
+                            <div class="profile-pic-upload">
+                                <img src="@(ViewData["ProfilePictureUrl"] ?? "/images/roy-profile.png")" class="profile-pic-preview" id="profilePreview">
+                                <input type="file" name="ProfilePicture" class="profile-field-input" accept="image/*" onchange="previewImage(event)" style="padding: 6px;" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="profile-section-card">
+                    <button type="button" class="section-trigger" onclick="togglePasswordSection()">
+                        <span class="section-title-text"><i class="fas fa-shield-alt"></i> Password and Security</span>
+                        <i class="fas fa-chevron-down" id="pwd-chevron" style="font-size: 12px; color: #9ca3af; transition: 0.3s;"></i>
+                    </button>
+
+                    <div id="password-fields" class="section-content">
+                        <div class="profile-field-group">
+                            <label class="profile-field-label">Current Password</label>
+                            <div class="password-input-container">
+                                <input type="password" id="currentPassword" name="CurrentPassword" class="profile-field-input" placeholder="••••••••" />
+                                <i class="far fa-eye password-toggle-icon" onclick="togglePasswordVisibility('currentPassword', this)"></i>
+                            </div>
+                        </div>
+                        <div class="profile-field-group">
+                            <label class="profile-field-label">New Password</label>
+                            <div class="password-input-container">
+                                <input type="password" id="newPassword" name="NewPassword" class="profile-field-input" placeholder="Min 8 chars" />
+                                <i class="far fa-eye password-toggle-icon" onclick="togglePasswordVisibility('newPassword', this)"></i>
+                            </div>
+                        </div>
+                        <div class="profile-field-group">
+                            <label class="profile-field-label">Confirm New Password</label>
+                            <div class="password-input-container">
+                                <input type="password" id="confirmPassword" name="ConfirmPassword" class="profile-field-input" placeholder="Confirm password" />
+                                <i class="far fa-eye password-toggle-icon" onclick="togglePasswordVisibility('confirmPassword', this)"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="profile-modal-footer">
+                <button type="submit" class="profile-submit-btn">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openProfileModal() {
+        document.getElementById("profileModal").style.display = "flex";
+        document.body.style.overflow = "hidden"; 
+    }
+
+    function closeProfileModal() {
+        document.getElementById("profileModal").style.display = "none";
+        document.body.style.overflow = ""; 
+    }
+
+    function togglePasswordSection() {
+        const content = document.getElementById("password-fields");
+        const chevron = document.getElementById("pwd-chevron");
+        const isHidden = content.style.display === "none" || content.style.display === "";
+
+        content.style.display = isHidden ? "block" : "none";
+        chevron.style.transform = isHidden ? "rotate(180deg)" : "rotate(0deg)";
+    }
+
+    function previewImage(event) {
+        const reader = new FileReader();
+        reader.onload = function() {
+            document.getElementById('profilePreview').src = reader.result;
+        }
+        reader.readAsDataURL(event.target.files[0]);
+    }
+
+    function togglePasswordVisibility(inputId, iconElement) {
+        const input = document.getElementById(inputId);
+        if (input.type === "password") {
+            input.type = "text";
+            iconElement.classList.replace("fa-eye", "fa-eye-slash");
+        } else {
+            input.type = "password";
+            iconElement.classList.replace("fa-eye-slash", "fa-eye");
+        }
+    }
+</script>

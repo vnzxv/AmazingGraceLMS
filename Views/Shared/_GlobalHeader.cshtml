@@ -1,0 +1,175 @@
+﻿﻿@* Views/Shared/_GlobalHeader.cshtml *@
+
+<style>
+    .brand-bar {
+        background-color: #d1d5db;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 12px 0;
+        width: 100%;
+        border-bottom: 1px solid #9ca3af;
+    }
+
+    .brand-content {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+
+    .brand-logo {
+        width: 55px;
+        height: 55px;
+        object-fit: contain;
+    }
+
+    .brand-text {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #111827;
+        letter-spacing: -0.5px;
+    }
+
+    .action-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1.5rem 4rem;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .user-greeting {
+        color: #fbbf24;
+        font-size: 2rem;
+        font-weight: 800;
+        margin: 0;
+    }
+
+    .nav-pills {
+        display: flex;
+        gap: 15px; 
+        align-items: center;
+    }
+
+    .nav-pill {
+        background: rgba(255, 255, 255, 0.4);
+        padding: 12px 30px; 
+        border-radius: 50px;
+        text-decoration: none;
+        font-weight: 700;
+        color: white;
+        transition: 0.3s ease;
+        white-space: nowrap;
+        display: inline-block;
+        text-align: center;
+        min-width: 100px; 
+    }
+
+        .nav-pill.active {
+            background: #5c6bc0 !important; 
+            color: #fbbf24 !important;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+    .header-controls {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+
+    .search-pill {
+        background: white;
+        border-radius: 50px;
+        padding: 8px 15px;
+        display: flex;
+        align-items: center;
+        width: 200px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+
+        .search-pill input {
+            border: none;
+            outline: none;
+            width: 100%;
+            margin-left: 8px;
+            font-size: 1rem;
+            color: #6b7280;
+        }
+
+    .greeting-section {
+        flex: 1;
+        display: flex;
+        justify-content: flex-start;
+    }
+
+    .nav-section {
+        flex: 1;
+        display: flex;
+        justify-content: center;
+    }
+
+    .controls-section {
+        flex: 1;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 15px;
+        position: relative;
+    }
+</style>
+
+<div class="brand-bar">
+    <div class="brand-content">
+        <img src="~/images/school logo.png" class="brand-logo" alt="AGS Logo">
+        <span class="brand-text">Library Management System</span>
+    </div>
+</div>
+
+<div class="action-bar">
+    @* Name *@
+    <div class="greeting-section">
+        <h1 class="user-greeting">Hello, @(ViewData["UserName"] ?? "Member")</h1>
+    </div>
+
+    @* role based nav *@
+    <div class="nav-section">
+        <nav class="nav-pills">
+            @if (ViewData["UserRole"]?.ToString() == "Admin")
+            {
+                <a href="@Url.Action("Index", "Admin")" class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Home" ? "active" : "")">Home</a>
+                <a href="@Url.Action("ManageUsers", "Admin")" class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Users" ? "active" : "")">Users</a>
+                <a href="@Url.Action("SystemParameters", "Admin")" class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Settings" ? "active" : "")">Settings</a>
+                <a href="@Url.Action("Reports", "Admin")" class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Reports" ? "active" : "")">Reports</a>
+            }
+            else if (ViewData["UserRole"]?.ToString() == "Librarian")
+            {
+                <a href="@Url.Action("Index", "Librarian")" class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Home" ? "active" : "")">Home</a>
+                <a href="@Url.Action("ViewInventory", "Librarian")" class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Inventory" ? "active" : "")">Inventory</a>
+                <a href="@Url.Action("Transactions", "Librarian")" class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Transactions" ? "active" : "")">Transactions</a>
+            }
+            else if (ViewData["UserRole"]?.ToString() == "Student")
+            {
+                <a href="@Url.Action("Index", "Student")"
+                   class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Home" ? "active" : "")">Home</a>
+
+                <a href="@Url.Action("MyBooks", "Student")"
+                   class="nav-pill @(ViewData["ActivePage"]?.ToString() == "MyBooks" ? "active" : "")">My Books</a>
+
+                <a href="@Url.Action("Recommended", "Student")"
+                   class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Recommended" ? "active" : "")">Recommended</a>
+            }
+        </nav>
+    </div>
+
+    @* controls *@
+    <div class="controls-section">
+        <div class="search-pill">
+            <span style="opacity: 0.4;">🔍</span>
+            <input type="text" placeholder="search">
+        </div>
+        @await Html.PartialAsync("_ProfileDropdown")
+    </div>
+</div>
+
+@await Html.PartialAsync("_ProfileModal")

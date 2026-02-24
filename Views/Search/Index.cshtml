@@ -1,0 +1,133 @@
+﻿@model GlobalSearchViewModel
+
+<style>
+    /* --- Search Sections --- */
+    .search-section {
+        margin-bottom: 40px;
+    }
+
+    /* --- Grid for Cards --- */
+    .results-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 20px;
+    }
+
+    /* --- Card Styling --- */
+    .result-card {
+        background: #1e1e2f; /* Dashboard theme */
+        padding: 15px;
+        border-radius: 12px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        color: #fff;
+        transition: transform 0.2s;
+    }
+
+        .result-card:hover {
+            transform: translateY(-5px);
+        }
+
+    /* --- Tag Styling --- */
+    .tag {
+        background: #3b3b5e;
+        color: #fff;
+        padding: 2px 6px;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        margin-top: 5px;
+        display: inline-block;
+    }
+</style>
+
+@{
+    // Dynamic layout per role
+    if (User.IsInRole("Admin"))
+    {
+        Layout = "~/Views/Shared/Admin/_AdminLayout.cshtml";
+    }
+    else if (User.IsInRole("Librarian"))
+    {
+        Layout = "~/Views/Shared/Librarian/_LibrarianLayout.cshtml";
+    }
+    else
+    {
+        Layout = "~/Views/Shared/Student/_StudentLayout.cshtml";
+    }
+}
+
+<h3>Search Results for "@Model.Query"</h3>
+
+<div class="search-results">
+
+    <!-- Books Section -->
+    <div class="search-section">
+        <h4>📚 Books (@Model.Books.Count)</h4>
+        @if (!Model.Books.Any())
+        {
+            <p>No books found.</p>
+        }
+        else
+        {
+            <div class="results-grid">
+                @foreach (var book in Model.Books)
+                {
+                    <div class="result-card">
+                        <strong>@book.Title</strong>
+                        <p>@book.Author</p>
+                        @* Optional: show category if available *@
+                        @if (!string.IsNullOrEmpty(book.Category))
+                        {
+                            <span class="tag">@book.Category</span>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <!-- Users Section -->
+    <div class="search-section">
+        <h4>👤 Users (@Model.Users.Count)</h4>
+        @if (!Model.Users.Any())
+        {
+            <p>No users found.</p>
+        }
+        else
+        {
+            <div class="results-grid">
+                @foreach (var user in Model.Users)
+                {
+                    <div class="result-card">
+                        @user.FirstName @user.LastName
+                        <p>@user.Email</p>
+                        @* Optional: user role *@
+                        <span class="tag">@user.UserType</span>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <!-- Loans Section -->
+    <div class="search-section">
+        <h4>📖 Loans (@Model.Loans.Count)</h4>
+        @if (!Model.Loans.Any())
+        {
+            <p>No loans found.</p>
+        }
+        else
+        {
+            <div class="results-grid">
+                @foreach (var loan in Model.Loans)
+                {
+                    <div class="result-card">
+                        <strong>@loan.Book.Title</strong>
+                        <p>Borrowed by @loan.User.FirstName @loan.User.LastName</p>
+                        <span class="tag">@loan.Book.Category</span>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+</div>

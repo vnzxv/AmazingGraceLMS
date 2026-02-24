@@ -1,0 +1,274 @@
+﻿@model AmazingGraceMVC.Models.Admin.ReportsViewModel
+@{
+    Layout = "~/Views/Shared/Admin/_AdminLayout.cshtml";
+    ViewData["Title"] = "Reports and Analytics";
+}
+
+<style>
+    .reports-container {
+        padding-top: 20px;
+    }
+
+    .reports-grid {
+        display: grid;
+        grid-template-columns: 1fr 1.5fr 1fr;
+        gap: 25px;
+    }
+
+    .report-card {
+        background: white;
+        border-radius: 40px;
+        padding: 25px;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+        cursor: pointer;
+        transition: transform 0.2s;
+    }
+
+        .report-card:hover {
+            transform: scale(1.02);
+        }
+
+    .chart-header {
+        font-weight: 800;
+        font-size: 1.1rem;
+        color: #1f2937;
+        margin-bottom: 20px;
+    }
+
+    .chart-box {
+        position: relative;
+        height: 220px;
+    }
+
+    .modal-zoom {
+        display: none;
+        position: fixed;
+        z-index: 9999;
+        inset: 0;
+        background: rgba(0,0,0,0.8);
+        backdrop-filter: blur(8px);
+        align-items: center;
+        justify-content: center;
+    }
+
+    .modal-content-zoom {
+        background: white;
+        width: 85%;
+        height: 90%;
+        border-radius: 40px;
+        padding: 40px;
+        position: relative;
+        overflow-y: scroll;
+    }
+
+        .modal-content-zoom::-webkit-scrollbar {
+            width: 14px;
+        }
+
+        .modal-content-zoom::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+
+        .modal-content-zoom::-webkit-scrollbar-thumb {
+            background: #5c6bc0;
+            border-radius: 10px;
+            border: 3px solid #f1f1f1;
+        }
+
+    .modal-controls {
+        position: relative;
+        background: white;
+        padding-bottom: 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        z-index: 100;
+        border-bottom: 2px solid #f3f4f6;
+    }
+
+    .action-icons {
+        display: flex;
+        gap: 25px;
+        align-items: center;
+        margin-right: 20px;
+    }
+
+    .icon-btn {
+        cursor: pointer;
+        color: #4b5563;
+        border: none;
+        background: none;
+        transition: 0.2s;
+    }
+
+        .icon-btn:hover {
+            color: #5c6bc0;
+        }
+
+    .close-zoom {
+        font-size: 35px;
+        cursor: pointer;
+        color: #000 !important;
+        font-weight: bold;
+    }
+
+    .report-table {
+        width: 100%;
+        margin-top: 40px;
+        border-collapse: collapse;
+        border-radius: 20px;
+        overflow: hidden;
+    }
+
+        .report-table th {
+            background: #f3f4f6;
+            padding: 18px;
+            text-align: left;
+            font-weight: 800;
+        }
+
+        .report-table td {
+            padding: 15px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+</style>
+
+<div class="reports-container">
+    <h1 style="color: white; font-size: 3rem; font-weight: 800; margin-bottom: 30px;">Reports and Analytics</h1>
+
+    <div class="reports-grid">
+        <div class="report-card" onclick="openZoom('requested', 'Most Requested Books')">
+            <h2 class="chart-header">Most Requested Books</h2>
+            <div class="chart-box"><canvas id="requestChart"></canvas></div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 25px;">
+            <div class="report-card" onclick="openZoom('trend', 'Monthly Borrowing Trends')">
+                <h2 class="chart-header">Monthly Borrowing Trends (2025)</h2>
+                <div class="chart-box"><canvas id="trendChart"></canvas></div>
+            </div>
+            <div class="report-card" onclick="openZoom('activity', 'Hourly Loan Activity')">
+                <h2 class="chart-header">Hourly Loan Activity</h2>
+                <div class="chart-box"><canvas id="activityChart"></canvas></div>
+            </div>
+        </div>
+
+        <div class="report-card" onclick="openZoom('genre', 'Collection Breakdown by Genre')">
+            <h2 class="chart-header">Collection Breakdown by Genre</h2>
+            <div class="chart-box"><canvas id="genreChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<div id="zoomModal" class="modal-zoom">
+    <div class="modal-content-zoom">
+        <div class="modal-controls">
+            <h2 id="zoomTitle" style="font-weight: 800; font-size: 1.8rem; margin: 0;"></h2>
+            <div class="action-icons">
+                <button title="Download CSV" class="icon-btn" onclick="downloadCSV()">
+                    <i class="fas fa-download" style="font-size:24px"></i>
+                </button>
+                <button title="Print Report" class="icon-btn" onclick="window.print()">
+                    <i class="material-icons" style="font-size:30px">print</i>
+                </button>
+                <span class="close-zoom" onclick="closeZoom()">&times;</span>
+            </div>
+        </div>
+
+        <div style="height: 450px; width: 100%; margin-top: 30px;"><canvas id="zoomedCanvas"></canvas></div>
+
+        <div id="tableContainer">
+            <h3 style="margin-top: 60px; font-weight: 800; font-size: 1.5rem;">Detailed Data Breakdown</h3>
+            <table class="report-table">
+                <thead id="tableHead"></thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+
+        let zoomChartInstance = null;
+
+        function openZoom(type, title) {
+            document.getElementById('zoomModal').style.display = "flex";
+            document.getElementById('zoomTitle').innerText = title;
+            const ctx = document.getElementById('zoomedCanvas').getContext('2d');
+            const tHead = document.getElementById('tableHead');
+            const tBody = document.getElementById('tableBody');
+
+            if (zoomChartInstance) zoomChartInstance.destroy();
+            tHead.innerHTML = ""; tBody.innerHTML = "";
+
+            let config = { options: { responsive: true, maintainAspectRatio: false } };
+            let labels, data1, data2;
+
+            switch(type) {
+                case 'requested':
+                    labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RequestedBookLabels));
+                    data1 = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RequestedBookLabels))
+
+                    config = { type: 'bar', data: { labels: labels, datasets: [{ label: 'Requests', data: data1, backgroundColor: '#3b82f6' }] }, options: { indexAxis: 'y' } };
+                    tHead.innerHTML = "<tr><th>Book Title</th><th>Total Borrowed</th></tr>";
+                    labels.forEach((l, i) => tBody.innerHTML += `<tr><td>${l}</td><td>${data1[i]}</td></tr>`);
+                    break;
+
+                case 'trend':
+                    labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Months));
+                    data1 = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MonthlyLoans));
+                    data2 = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MonthlyReturns));
+                    config = { type: 'bar', data: { labels: labels, datasets: [{ label: 'Loans', data: data1, backgroundColor: '#3b82f6' }, { label: 'Returns', data: data2, backgroundColor: '#fbbf24' }] } };
+                    tHead.innerHTML = "<tr><th>Month</th><th>Loans</th><th>Returns</th></tr>";
+                    labels.forEach((l, i) => tBody.innerHTML += `<tr><td>${l}</td><td>${data1[i]}</td><td>${data2[i]}</td></tr>`);
+                    break;
+
+                case 'activity':
+                    labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.DailyLabels));
+                    data1 = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.DailyLoans));
+                    config = { type: 'line', data: { labels: labels, datasets: [{ label: 'Loans', data: data1, borderColor: '#3b82f6', tension: 0.4, fill: true, backgroundColor: 'rgba(59, 130, 246, 0.1)' }] } };
+                    tHead.innerHTML = "<tr><th>Hour</th><th>Total Loans</th></tr>";
+                    labels.forEach((l, i) => tBody.innerHTML += `<tr><td>${l}</td><td>${data1[i]}</td></tr>`);
+                    break;
+
+                case 'genre':
+                    labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.GenreLabels));
+                    data1 = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.GenrePercentages));
+                    config = { type: 'pie', data: { labels: labels, datasets: [{ data: data1, backgroundColor: ['#34d399', '#fbbf24', '#f87171', '#818cf8', '#a78bfa'] }] } };
+                    tHead.innerHTML = "<tr><th>Genre</th><th>Collection %</th></tr>";
+                    labels.forEach((l, i) => tBody.innerHTML += `<tr><td>${l}</td><td>${data1[i]}%</td></tr>`);
+                    break;
+            }
+            zoomChartInstance = new Chart(ctx, config);
+        }
+
+        function closeZoom() {
+            document.getElementById('zoomModal').style.display = "none";
+        }
+
+        window.onclick = function(event) {
+            const modal = document.getElementById('zoomModal');
+            if (event.target == modal) {
+                closeZoom();
+            }
+        }
+
+        window.onkeydown = function(event) {
+            if (event.key === "Escape") {
+                closeZoom();
+            }
+        }
+
+        function downloadCSV() { alert("Generating report..."); }
+
+        window.onload = function() {
+            new Chart(document.getElementById('requestChart'), { type: 'bar', data: { labels: @Html.Raw(Json.Serialize(Model.RequestedBookLabels)), datasets: [{ data: @Html.Raw(Json.Serialize(Model.RequestedBookCounts)), backgroundColor: '#3b82f6' }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+            new Chart(document.getElementById('trendChart'), { type: 'bar', data: { labels: @Html.Raw(Json.Serialize(Model.Months)), datasets: [{ label: 'Loans', data: @Html.Raw(Json.Serialize(Model.MonthlyLoans)), backgroundColor: '#3b82f6' }, { label: 'Returns', data: @Html.Raw(Json.Serialize(Model.MonthlyReturns)), backgroundColor: '#fbbf24' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+            new Chart(document.getElementById('activityChart'), { type: 'line', data: { labels: @Html.Raw(Json.Serialize(Model.DailyLabels)), datasets: [{ label: 'Loans', data: @Html.Raw(Json.Serialize(Model.DailyLoans)), borderColor: '#3b82f6', tension: 0.4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+            new Chart(document.getElementById('genreChart'), { type: 'pie', data: { labels: @Html.Raw(Json.Serialize(Model.GenreLabels)), datasets: [{ data: @Html.Raw(Json.Serialize(Model.GenrePercentages)), backgroundColor: ['#34d399', '#fbbf24', '#f87171', '#818cf8', '#a78bfa'] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+        };
+    </script>
+}

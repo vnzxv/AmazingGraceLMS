@@ -1,0 +1,142 @@
+﻿@{
+    ViewData["Title"] = "Select Account";
+    ViewData["HideHeader"] = true; // <--- This triggers the hiding
+}
+
+<style>
+    .selection-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        background: #f8fafc;
+        font-family: 'Inter', sans-serif;
+    }
+
+    .selection-grid {
+        display: flex;
+        gap: 30px;
+        margin-top: 40px;
+    }
+
+    .role-card {
+        background: white;
+        padding: 40px;
+        border-radius: 40px;
+        width: 280px;
+        text-align: center;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        cursor: pointer;
+        transition: all 0.3s ease;
+        border: 2px solid transparent;
+    }
+
+        .role-card:hover {
+            transform: translateY(-10px);
+            border-color: #6366f1;
+            box-shadow: 0 20px 40px rgba(99, 102, 241, 0.15);
+        }
+
+    .role-icon {
+        font-size: 3rem;
+        margin-bottom: 20px;
+        display: block;
+    }
+
+    .role-title {
+        font-weight: 800;
+        font-size: 1.5rem;
+        color: #1e293b;
+    }
+
+    .role-desc {
+        color: #64748b;
+        margin-top: 10px;
+        font-size: 0.9rem;
+    }
+
+    .btn-select {
+        margin-top: 25px;
+        background: #f1f5f9;
+        color: #1e293b;
+        padding: 12px 25px;
+        border-radius: 15px;
+        font-weight: 700;
+        border: none;
+        width: 100%;
+    }
+
+    .role-card:hover .btn-select {
+        background: #6366f1;
+        color: white;
+    }
+    
+    .login-link {
+        margin-top: 30px;
+        text-align: center;
+    }
+    
+    .login-link a {
+        color: #6366f1;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.95rem;
+        font-family: 'Inter', sans-serif;
+    }
+    
+    .login-link a:hover {
+        text-decoration: underline;
+    }
+</style>
+
+<div class="selection-container">
+    <img src="~/images/school logo.png" style="width: 80px;" alt="Logo">
+    <h1 style="font-weight: 900; font-size: 2.5rem; margin-top: 20px;">Choose your account type</h1>
+
+    <button style="position: absolute; top: 20px; right: 20px; background: #ef4444; color: white; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.85rem;" onclick="promptAdminSeed()">Admin Access</button>
+
+    <div class="selection-grid">
+        @* Student  *@
+        <div class="role-card" onclick="location.href='@Url.Action("CreateAccount", "Account", new { type = "Student" })'">
+            <span class="role-icon">🎓</span>
+            <div class="role-title">Student</div>
+            <p class="role-desc">Browse books, track loans, and manage your library profile.</p>
+            <button class="btn-select">Select Student</button>
+        </div>
+
+        @* Librarian 
+        <div class="role-card" onclick="location.href='@Url.Action("CreateAccount", "Account", new { type = "Librarian" })'">
+            <span class="role-icon">📚</span>
+            <div class="role-title">Librarian</div>
+            <p class="role-desc">Manage inventory, process transactions, and assist students.</p>
+            <button class="btn-select">Select Librarian</button>
+        </div>
+
+      Admin 
+        <div class="role-card" onclick="location.href='@Url.Action("CreateAccount", "Account", new { type = "Admin" })'">
+            <span class="role-icon">🔐</span>
+            <div class="role-title">Administrator</div>
+            <p class="role-desc">System configuration, user management, and detailed reporting.</p>
+            <button class="btn-select">Select Admin</button> *@
+        </div>
+    </div>
+    
+    <div class="login-link">
+        <a href="@Url.Action("Login", "Account")">Already have an account? Log in here</a>
+    </div>
+</div>
+
+<script>
+    function promptAdminSeed() {
+        const seed = prompt("Enter Admin Access Seed:");
+        if (seed === null) return;
+        
+        const correctSeed = "AdminSeed2026";
+        if (seed === correctSeed) {
+            window.location.href = "/Admin/Selection";
+        } else {
+            alert("Invalid seed. Access denied.");
+        }
+    }
+</script>

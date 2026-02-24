@@ -1,0 +1,52 @@
+﻿@using AmazingGraceMVC.Models.ViewModels
+@model RegistrationViewModel
+
+<div class="confirm-container">
+
+    <div class="form-group">
+        <label class="input-label">First Name</label>
+        <input id="c_fname" class="input-field dark-input" readonly />
+    </div>
+    <div class="form-group">
+        <label class="input-label">Middle Name</label>
+        <input id="c_mname" class="input-field dark-input" readonly />
+    </div>
+    <div class="form-group">
+        <label class="input-label">Last Name</label>
+        <input id="c_lname" class="input-field dark-input" readonly />
+    </div>
+
+    <div class="form-group">
+        <label class="input-label">Birthday</label>
+        <input id="c_birthday" class="input-field dark-input" readonly />
+    </div>
+
+    <div class="form-group">
+        <label class="input-label">Age</label>
+        <input id="c_age" class="input-field dark-input" readonly />
+    </div>
+
+    <div class="form-group">
+        <label class="input-label">@(Model.UserType == "Student" ? "Student Number" : "Staff ID")</label>
+        <input id="c_userid" class="input-field dark-input" readonly />
+    </div>
+
+    @if (Model.UserType == "Student")
+    {
+        <div class="form-group">
+            <label class="input-label">Grade Level</label>
+            <input id="c_grade" class="input-field dark-input" readonly />
+        </div>
+    }
+
+    <div class="form-group">
+        <label class="input-label">Email Address</label>
+        <input id="c_email" class="input-field dark-input" readonly />
+    </div>
+
+    <div class="button-group-column">
+        <button type="submit" class="btn-next ready">Create Account</button>
+        <button type="button" class="btn-back-link" onclick="goToStep(2)">Back</button>
+    </div>
+
+</div>

@@ -1,0 +1,333 @@
+﻿@using AmazingGraceMVC.Models.Librarian
+@model BookViewModel
+@{
+    Layout = "~/Views/Shared/Librarian/_LibrarianLayout.cshtml";
+    ViewData["ActivePage"] = "Inventory";
+
+    var availabilityText = Model.AvailableCopies > 0
+        ? $"Available ({Model.AvailableCopies})"
+        : "Not Available";
+}
+
+<style>
+    .alert-success {
+        background: #dcfce7; /* light green */
+        color: #166534; /* dark green text */
+        padding: 12px 18px;
+        border-radius: 10px;
+        font-weight: 800;
+        margin-bottom: 16px;
+    }
+
+    .validation-summary {
+        color: #b91c1c;
+        font-weight: 800;
+        margin-bottom: 16px;
+    }
+
+    .field-error {
+        color: #b91c1c;
+        font-size: 0.9rem;
+        margin-left: 225px;
+        margin-bottom: 10px;
+        display: block;
+    }
+
+    .input-validation-error {
+        border: 2px solid #b91c1c !important;
+        background: #fee2e2;
+    }
+
+    .inventory-actions {
+        display: flex;
+        gap: 20px;
+        padding: 0 4rem 1.5rem;
+    }
+
+    .action-btn {
+        background: white;
+        padding: 10px 35px;
+        border-radius: 50px;
+        text-decoration: none;
+        color: #111827;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+    }
+
+    .white-card {
+        background: white;
+        border-radius: 40px;
+        padding: 40px;
+        margin: 0 4rem;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+    }
+
+    .inventory-form-container {
+        display: grid;
+        grid-template-columns: 1.5fr 1fr;
+        gap: 60px;
+        align-items: start;
+    }
+
+    .scrollable-inputs {
+        max-height: 580px;
+        overflow-y: auto;
+        padding-right: 30px;
+    }
+
+        .scrollable-inputs::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .scrollable-inputs::-webkit-scrollbar-thumb {
+            background: #d1d5db;
+            border-radius: 10px;
+        }
+
+    .input-row {
+        display: flex;
+        align-items: center;
+        margin-bottom: 15px;
+    }
+
+        .input-row label {
+            width: 200px;
+            font-weight: 800;
+            font-size: 1.1rem;
+            text-align: right;
+            margin-right: 25px;
+            color: #1f2937;
+        }
+
+    .input-field {
+        flex: 1;
+        padding: 14px;
+        background: #d1d5db;
+        border: none;
+        border-radius: 6px;
+        font-weight: 700;
+        font-size: 1rem;
+    }
+
+        .input-field[readonly] {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+    .cover-section {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .book-cover-preview {
+        width: 100%;
+        max-width: 320px;
+        aspect-ratio: 2/3;
+        background: #e5e7eb;
+        border-radius: 15px;
+        object-fit: cover;
+        box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        margin-bottom: 20px;
+    }
+
+    .btn-update-book {
+        margin-top: 30px;
+        width: 100%;
+        padding: 16px;
+        background: #5c6bc0;
+        color: white;
+        border: none;
+        border-radius: 50px;
+        font-weight: 800;
+        font-size: 1.1rem;
+        cursor: pointer;
+        transition: 0.2s;
+        text-transform: uppercase;
+    }
+
+        .btn-update-book:hover {
+            background: #4f5bb0;
+            transform: translateY(-2px);
+        }
+</style>
+
+<div class="inventory-actions">
+    <a href="@Url.Action("ViewInventory", "Inventory")" class="action-btn">🔗 View</a>
+    <a href="@Url.Action("AddInventory", "Inventory")" class="action-btn">⊕ Add</a>
+</div>
+
+<div class="white-card">
+    <form asp-controller="Inventory" asp-action="Edit" asp-route-id="@Model.BookID" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="BookID" />
+        <input type="hidden" asp-for="BookCoverUrl" />
+
+
+        @if (TempData["SuccessMessage"] != null)
+        {
+            <div id="successAlert" class="alert-success">
+                @TempData["SuccessMessage"]
+            </div>
+
+            <script>
+                setTimeout(function () {
+                    const el = document.getElementById('successAlert');
+                    if (!el) return;
+                    el.style.transition = "opacity 300ms ease";
+                    el.style.opacity = "0";
+                    setTimeout(() => el.remove(), 350);
+                }, 3000);
+            </script>
+        }
+
+
+        <div asp-validation-summary="All" class="validation-summary"></div>
+
+        <div class="inventory-form-container">
+            <div class="scrollable-inputs">
+
+                <div class="input-row">
+                    <label>Book ID :</label>
+                    <input asp-for="BookID" class="input-field" readonly />
+                </div>
+
+                <div class="input-row">
+                    <label>Title :</label>
+                    <input asp-for="Title" class="input-field" required />
+                </div>
+
+                <div class="input-row">
+                    <label>ISBN :</label>
+                    <input asp-for="Isbn" class="input-field" />
+                </div>
+
+                <div class="input-row">
+                    <label>Author :</label>
+                    <input asp-for="Author" class="input-field" required />
+                </div>
+
+                <div class="input-row">
+                    <label>Publishing House :</label>
+                    <input asp-for="PublishingHouse" class="input-field" />
+                </div>
+
+                <div class="input-row">
+                    <label>Copyright Year :</label>
+                    <input asp-for="CopyrightYear" class="input-field" />
+                </div>
+
+                <div class="input-row">
+                    <label>Physical feature :</label>
+                    <select asp-for="PhysicalFeature" class="input-field">
+                        <option value="">-- Select --</option>
+                        <option value="Paper">Paper</option>
+                        <option value="Hardbound">Hardbound</option>
+                        <option value="Paperback">Paperback</option>
+                        <option value="Spiral-bound">Spiral-bound</option>
+                    </select>
+                </div>
+                <span asp-validation-for="PhysicalFeature" class="field-error"></span>
+
+                <div class="input-row">
+                    <label>Accession No. :</label>
+                    <input asp-for="AccessionNo" class="input-field" />
+                </div>
+
+                <div class="input-row">
+                    <label>Genre :</label>
+                    <input asp-for="Genre" class="input-field" />
+                </div>
+
+                <div class="input-row">
+                    <label>Dewey Decimal :</label>
+                    <input asp-for="DeweyDecimal" class="input-field" />
+                </div>
+
+                <div class="input-row">
+                    <label>Classification :</label>
+                    <select asp-for="Classification" class="input-field">
+                        <option value="">-- Select --</option>
+                        <option value="Textbook">Textbook</option>
+                        <option value="Newspaper">Newspaper</option>
+                        <option value="Reference Material">Reference Material</option>
+                        <option value="Magazine">Magazine</option>
+                        <option value="Journal">Journal</option>
+                        <option value="Thesis">Thesis</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <span asp-validation-for="Classification" class="field-error"></span>
+
+                <div class="input-row">
+                    <label>No. of Copies :</label>
+                    <input asp-for="NumCopies" type="number" class="input-field" min="1" />
+                </div>
+
+                <div class="input-row">
+                    <label>Availability :</label>
+                    <input class="input-field" readonly value="@availabilityText" />
+                </div>
+
+                <div class="input-row">
+                    <label>Book Summary :</label>
+                    <textarea asp-for="Summary" class="input-field" rows="4" style="resize: vertical; min-height: 110px;"></textarea>
+                </div>
+
+            </div>
+
+            <div class="cover-section">
+                @if (!string.IsNullOrEmpty(Model.BookCoverUrl))
+                {
+                    <img src="@Model.BookCoverUrl" id="bookCoverPreview" class="book-cover-preview" />
+                }
+                else
+                {
+                    <div class="book-cover-preview" id="previewPlaceholder"
+                         style="display:flex; align-items:center; justify-content:center; background:#f3f4f6; border:2px dashed #d1d5db;">
+                        <span style="color:#9ca3af; font-weight:700;">No Cover Found</span>
+                    </div>
+                }
+
+                <div style="width: 100%; margin-top: 15px;">
+                    <label style="font-weight: 800; font-size: 0.9rem; color: #4b5563; display: block; margin-bottom: 8px;">
+                        Change Book Cover :
+                    </label>
+                    <input type="file"
+                           name="CoverImageUpload"
+                           class="input-field"
+                           style="padding: 8px; width: 100%;"
+                           accept="image/*"
+                           onchange="previewBookCover(event)" />
+                </div>
+
+                <button type="submit" class="btn-update-book">Update Inventory</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script>
+    function previewBookCover(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function () {
+            let preview = document.getElementById('bookCoverPreview');
+            const placeholder = document.getElementById('previewPlaceholder');
+
+            if (!preview) {
+                preview = document.createElement('img');
+                preview.id = 'bookCoverPreview';
+                preview.className = 'book-cover-preview';
+                if (placeholder) placeholder.replaceWith(preview);
+            }
+            preview.src = reader.result;
+        }
+        reader.readAsDataURL(file);
+    }
+</script>

@@ -1,0 +1,48 @@
+﻿<style>
+    .drop-zone {
+        background-color: #7ab3d2; 
+        height: 350px;
+        border-radius: 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        cursor: pointer;
+        color: #1e3a5f;
+    }
+
+        .drop-zone:hover {
+            opacity: 0.9;
+        }
+
+    .drop-icon {
+        font-size: 4rem;
+        opacity: 0.3;
+        margin-bottom: 20px;
+    }
+</style>
+
+<div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+    <input type="file" id="fileInput" name="CoverImageUpload" hidden accept="image/*" />
+    <div id="dropZoneContent">
+        <div class="drop-icon">🖼️</div>
+        <p style="font-weight:700; font-size:1.4rem;">Drag & Drop book cover here</p>
+        <p style="font-size:1rem; opacity:0.6;">or click to browse</p>
+    </div>
+    <img id="imagePreview" style="display:none; max-height:100%; border-radius:15px;" />
+</div>
+
+<script>
+    const fileInput = document.getElementById('fileInput');
+    const imagePreview = document.getElementById('imagePreview');
+    const dropZoneContent = document.getElementById('dropZoneContent');
+
+    fileInput.onchange = evt => {
+        const [file] = fileInput.files;
+        if (file) {
+            imagePreview.src = URL.createObjectURL(file);
+            imagePreview.style.display = 'block';
+            dropZoneContent.style.display = 'none';
+        }
+    }
+</script>

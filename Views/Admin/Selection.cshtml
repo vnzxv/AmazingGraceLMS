@@ -1,0 +1,44 @@
+@{
+    
+    ViewData["HideHeader"] = true; // <--- This triggers the hiding
+}
+
+<style>
+    .selection-container { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; background:#f8fafc; font-family:'Inter',sans-serif; }
+    .selection-grid { display:flex; gap:30px; margin-top:40px; }
+    .role-card { background:white; padding:40px; border-radius:24px; width:320px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.05); cursor:pointer; transition:all 0.3s ease; border:2px solid transparent; }
+    .role-card:hover{ transform:translateY(-8px); border-color:#6366f1; box-shadow:0 20px 40px rgba(99,102,241,0.12); }
+    .role-icon{ font-size:3rem; margin-bottom:18px; display:block; }
+    .role-title{ font-weight:800; font-size:1.4rem; color:#1e293b; }
+    .role-desc{ color:#64748b; margin-top:10px; font-size:0.95rem; }
+    .btn-select{ margin-top:22px; background:#f1f5f9; color:#1e293b; padding:12px 25px; border-radius:12px; font-weight:700; border:none; width:100%; }
+    .role-card:hover .btn-select{ background:#6366f1; color:white; }
+    .login-link{ margin-top:30px; text-align:center; }
+    .login-link a{ color:#6366f1; text-decoration:none; font-weight:600; font-size:0.95rem; font-family:'Inter',sans-serif; }
+    .login-link a:hover{ text-decoration:underline; }
+</style>
+
+<div class="selection-container">
+    <img src="~/images/school logo.png" style="width:80px;" alt="Logo" />
+    <h1 style="font-weight:900; font-size:2rem; margin-top:18px;">Choose role to continue</h1>
+
+    <div class="selection-grid">
+        <div class="role-card" onclick="location.href='@Url.Action("CreateAccount","Account", new { type = "Librarian" })'">
+            <span class="role-icon">📚</span>
+            <div class="role-title">Librarian</div>
+            <p class="role-desc">Manage inventory, process transactions, and assist students.</p>
+            <button class="btn-select">Create Librarian Account</button>
+        </div>
+
+        <div class="role-card" onclick="location.href='@Url.Action("CreateAccount","Account", new { type = "Admin" })'">
+            <span class="role-icon">🔐</span>
+            <div class="role-title">Administrator</div>
+            <p class="role-desc">System configuration, user management, and detailed reporting.</p>
+            <button class="btn-select">Create Admin Account</button>
+        </div>
+    </div>
+    
+    <div class="login-link">
+        <a href="@Url.Action("Login", "Account")">Already have an account? Log in here</a>
+    </div>
+</div>

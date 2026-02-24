@@ -1,0 +1,140 @@
+﻿@* Views/Shared/_ProfileDropdown.cshtml *@
+<style>
+    .profile-container {
+        position: relative;
+        display: inline-block;
+        z-index: 1000;
+    }
+
+    .profile-circle {
+        width: 50px !important;
+        height: 50px !important;
+        background-color: #737373;
+        border-radius: 50%;
+        cursor: pointer;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 0.2s ease;
+    }
+
+        .profile-circle:hover {
+            transform: scale(1.05);
+            background-color: #5a5a5a;
+        }
+
+        .profile-circle img {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover;
+            border-radius: 50%;
+        }
+
+    .dropdown-content {
+        display: none;
+        position: absolute;
+        right: 0;
+        top: 60px;
+        background-color: white;
+        min-width: 280px;
+        border-radius: 20px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        z-index: 100000;
+        padding: 15px 0;
+    }
+
+        .dropdown-content.show {
+            display: block !important;
+        }
+
+    .dropdown-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px 25px;
+        text-decoration: none !important;
+        color: #374151 !important;
+        transition: background 0.2s;
+        cursor: pointer;
+    }
+
+        .dropdown-item:hover {
+            background-color: #f9fafb;
+        }
+</style>
+
+<div class="profile-container">
+    <div class="profile-circle" id="profileTrigger">
+        <img src="@(ViewData["ProfileImage"] ?? "~/images/default-profile.png")"
+             alt="@(ViewData["FullName"] ?? "User")"
+             onerror="this.style.display='none'; this.parentElement.innerHTML='<span style=\'color:white;font-size:20px;font-weight:bold;\'>@(ViewData["UserName"]?.ToString()?.Substring(0, 1) ?? "U")</span>';">
+    </div>
+
+    <div class="dropdown-content" id="profileDropdown">
+        <div style="padding: 10px 25px; border-bottom: 1px solid #f3f4f6;">
+            <b>@(ViewData["FullName"] ?? "User")</b>
+            <p style="margin:0; font-size:0.8rem; color:#6b7280;">@(ViewData["Email"] ?? "user@example.com")</p>
+        </div>
+
+        <a href="#" id="myProfileLink" class="dropdown-item">
+            <span>👤 My Profile</span>
+            <span>❯</span>
+        </a>
+
+        <a href="@Url.Action("Login", "Home")" class="dropdown-item" style="color:#ef4444 !important;">
+            <span>⏻ Log Out</span>
+        </a>
+    </div>
+</div>
+
+<script>
+    console.log("_ProfileDropdown.cshtml loaded");
+
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log("Attaching profile dropdown listeners...");
+
+        const trigger = document.getElementById("profileTrigger");
+        const myProfileLink = document.getElementById("myProfileLink");
+
+        if (trigger) {
+            trigger.addEventListener('click', function(event) {
+                console.log("Profile clicked via event listener!");
+                event.preventDefault();
+                event.stopPropagation();
+
+                const dropdown = document.getElementById("profileDropdown");
+                if (dropdown) {
+                    dropdown.classList.toggle("show");
+                    console.log("Dropdown toggled:", dropdown.classList.contains("show"));
+                }
+            });
+            console.log("✓ Profile trigger listener attached successfully");
+        } else {
+            console.error("✗ profileTrigger not found!");
+        }
+
+        if (myProfileLink) {
+            myProfileLink.addEventListener('click', function(event) {
+                console.log("My Profile clicked via event listener!");
+                event.preventDefault();
+
+                const modal = document.getElementById("profileModal");
+                console.log("Modal element found:", modal); 
+                if (modal) {
+                    modal.style.display = "flex";
+                    document.body.style.overflow = "hidden";
+                    console.log("✓ Modal opened");
+                } else {
+                    console.error("✗ Modal element NOT FOUND! Check if _ProfileModal partial is loaded.");
+                }
+
+                const dropdown = document.getElementById("profileDropdown");
+                if (dropdown) {
+                    dropdown.classList.remove("show");
+                }
+            });
+            console.log("✓ My Profile link listener attached successfully");
+        }
+    });
+</script>
