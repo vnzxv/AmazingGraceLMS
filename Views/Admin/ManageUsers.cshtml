@@ -433,7 +433,6 @@
     </div>
 </div>
 
-
 <div id="importCsvModal" class="modal-overlay">
     <div class="modal-card" style="width:min(520px,96vw);">
         <div class="modal-header">
@@ -446,8 +445,8 @@
             @if (TempData["ImportError"] != null)
             {
                 <div id="importError" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca;
-            border-radius:12px; padding:12px 16px; margin-bottom:16px;
-            font-size:0.88rem; font-weight:600;">
+                border-radius:12px; padding:12px 16px; margin-bottom:16px;
+                font-size:0.88rem; font-weight:600;">
                     ⚠️ @TempData["ImportError"]
                 </div>
             }
@@ -455,13 +454,13 @@
             <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:14px;
                 padding:16px 18px; margin-bottom:20px; font-size:0.84rem; color:#0369a1;">
 
-            <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:14px;
+                <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:14px;
                         padding:16px 18px; margin-bottom:20px; font-size:0.84rem; color:#0369a1;">
-                <strong style="display:block; margin-bottom:8px;">📋 Required CSV columns:</strong>
-                <code style="font-size:0.73rem; word-break:break-all; color:#0f172a; line-height:1.8;">
-                    UserID, FirstName, MiddleName, LastName, Email, Password, Role, GradeLevel, Section, Birthday
-                </code>
-                <ul style="margin:10px 0 0; padding-left:16px; color:#475569;
+                    <strong style="display:block; margin-bottom:8px;">📋 Required CSV columns:</strong>
+                    <code style="font-size:0.73rem; word-break:break-all; color:#0f172a; line-height:1.8;">
+                        UserID, FirstName, MiddleName, LastName, Email, Password, Role, GradeLevel, Section, Birthday
+                    </code>
+                    <ul style="margin:10px 0 0; padding-left:16px; color:#475569;
                            font-size:0.77rem; line-height:1.9;">
                         <li><strong>UserID</strong> — school ID e.g. 20260001 — required</li>
                         <li><strong>Role</strong> — Student, Librarian, or Admin — required</li>
@@ -470,148 +469,149 @@
                         <li><strong>Section</strong> — required</li>
                         <li><strong>MiddleName</strong> — can be blank</li>
                         <li>Duplicate UserID or Email → skipped automatically</li>
-                </ul>
-                <a href="#" onclick="downloadTemplate(event)"
-                   style="display:inline-block; margin-top:12px; color:#0369a1;
+                    </ul>
+                    <a href="#" onclick="downloadTemplate(event)"
+                       style="display:inline-block; margin-top:12px; color:#0369a1;
                           font-weight:700; font-size:0.82rem; text-decoration:underline;">
-                    ⬇ Download blank template
-                </a>
-            </div>
-
-            <form asp-controller="Admin" asp-action="ImportUsers" method="post"
-                  enctype="multipart/form-data">
-                @Html.AntiForgeryToken()
-                <div class="input-group">
-                    <label class="input-label">Select CSV File</label>
-                    <input type="file" name="csvFile" accept=".csv" class="param-input"
-                           style="padding:10px 16px; cursor:pointer;"
-                           onchange="updateFileName(this)" />
-                    <small id="fileNameDisplay"
-                           style="color:#64748b; font-size:0.78rem; margin-top:6px;"></small>
+                        ⬇ Download blank template
+                    </a>
                 </div>
-                <button type="submit" class="btn-save-primary">
-                    ↑ Upload &amp; Import
-                </button>
-            </form>
 
+                <form asp-controller="Admin" asp-action="ImportUsers" method="post"
+                      enctype="multipart/form-data">
+                    @Html.AntiForgeryToken()
+                    <div class="input-group">
+                        <label class="input-label">Select CSV File</label>
+                        <input type="file" name="csvFile" accept=".csv" class="param-input"
+                               style="padding:10px 16px; cursor:pointer;"
+                               onchange="updateFileName(this)" />
+                        <small id="fileNameDisplay"
+                               style="color:#64748b; font-size:0.78rem; margin-top:6px;"></small>
+                    </div>
+                    <button type="submit" class="btn-save-primary">
+                        ↑ Upload &amp; Import
+                    </button>
+                </form>
+
+            </div>
         </div>
     </div>
 </div>
 
-<div id="addUserModal" class="modal-overlay">
-    <div class="modal-card">
-        <div class="modal-header">
-            <h2>Add New User</h2>
-            <button class="close-btn" onclick="closeAddUserModal()">&times;</button>
-        </div>
-        <div class="modal-body" style="padding-top:4px;">
+    <div id="addUserModal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2>Add New User</h2>
+                <button class="close-btn" onclick="closeAddUserModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="padding-top:4px;">
 
-            @if (TempData["Error"] != null)
-            {
+                @if (TempData["Error"] != null)
+                {
                     <div id="addUserError" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca;
-                border-radius:12px; padding:12px 16px; margin:16px 0;
-                font-size:0.88rem; font-weight:600;">
+                    border-radius:12px; padding:12px 16px; margin:16px 0;
+                    font-size:0.88rem; font-weight:600;">
                         ⚠️ @TempData["Error"]
                     </div>
-                <script>
-                    // Re-open modal after redirect with error
-                    document.addEventListener('DOMContentLoaded', function () {
-                        document.getElementById('addUserModal')?.classList.add('show');
-                    });
-                </script>
-            }
-            else
-            {
-                <p style="color:#64748b; margin:16px 0;">Enter member details below.</p>
-            }
+                    <script>
+                        // Re-open modal after redirect with error
+                        document.addEventListener('DOMContentLoaded', function () {
+                            document.getElementById('addUserModal')?.classList.add('show');
+                        });
+                    </script>
+                }
+                else
+                {
+                    <p style="color:#64748b; margin:16px 0;">Enter member details below.</p>
+                }
 
-            <form asp-controller="Admin" asp-action="AddUser" method="post" id="addUserForm">
-                @Html.AntiForgeryToken()
+                <form asp-controller="Admin" asp-action="AddUser" method="post" id="addUserForm">
+                    @Html.AntiForgeryToken()
 
-                <div class="input-row">
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label class="input-label">ID Number</label>
+                            <input type="text" name="UserID" class="param-input" placeholder="e.g. 20260001" />
+                        </div>
+                        <div class="input-group">
+                            <label class="input-label">User Type</label>
+                            <select id="newUserType" name="UserType" class="param-input"
+                                    onchange="toggleModalFields()">
+                                <option value="Student">Student</option>
+                                <option value="Staff">Staff</option>
+                            </select>
+                        </div>
+                    </div>
+
                     <div class="input-group">
-                        <label class="input-label">ID Number</label>
-                        <input type="text" name="UserID" class="param-input" placeholder="e.g. 20260001" />
+                        <label class="input-label">First Name</label>
+                        <input type="text" name="FirstName" class="param-input" placeholder="First Name" />
                     </div>
                     <div class="input-group">
-                        <label class="input-label">User Type</label>
-                        <select id="newUserType" name="UserType" class="param-input"
-                                onchange="toggleModalFields()">
-                            <option value="Student">Student</option>
-                            <option value="Staff">Staff</option>
+                        <label class="input-label">
+                            Middle Name <span style="font-weight:400;color:#94a3b8;">(optional)</span>
+                        </label>
+                        <input type="text" name="MiddleName" class="param-input" placeholder="Middle Name" />
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label">Last Name</label>
+                        <input type="text" name="LastName" class="param-input" placeholder="Last Name" />
+                    </div>
+
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label class="input-label">Birthday</label>
+                            <input type="date" id="birthday" name="Birthday" class="param-input"
+                                   onchange="calculateAge()" />
+                        </div>
+                        <div class="input-group">
+                            <label class="input-label">Age</label>
+                            <input type="number" id="age" name="Age" class="param-input" readonly
+                                   style="background:#f1f5f9; cursor:not-allowed;" />
+                        </div>
+                    </div>
+
+                    <div id="studentFields" class="input-row">
+                        <div class="input-group">
+                            <label class="input-label">Grade</label>
+                            <select name="GradeLevel" class="param-input">
+                                @for (int i = 1; i <= 12; i++)
+                                {
+                                    <option value="Grade @i">Grade @i</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label class="input-label">Section</label>
+                            <input type="text" name="Section" class="param-input" placeholder="e.g. St. Jude" />
+                        </div>
+                    </div>
+
+                    <div id="staffFields" class="input-group" style="display:none;">
+                        <label class="input-label">Staff Role</label>
+                        <select id="staffRole" class="param-input">
+                            <option value="Librarian">Librarian</option>
+                            <option value="Admin">Admin</option>
                         </select>
                     </div>
-                </div>
 
-                <div class="input-group">
-                    <label class="input-label">First Name</label>
-                    <input type="text" name="FirstName" class="param-input" placeholder="First Name" />
-                </div>
-                <div class="input-group">
-                    <label class="input-label">
-                        Middle Name <span style="font-weight:400;color:#94a3b8;">(optional)</span>
-                    </label>
-                    <input type="text" name="MiddleName" class="param-input" placeholder="Middle Name" />
-                </div>
-                <div class="input-group">
-                    <label class="input-label">Last Name</label>
-                    <input type="text" name="LastName" class="param-input" placeholder="Last Name" />
-                </div>
-
-                <div class="input-row">
                     <div class="input-group">
-                        <label class="input-label">Birthday</label>
-                        <input type="date" id="birthday" name="Birthday" class="param-input"
-                               onchange="calculateAge()" />
+                        <label class="input-label">Email</label>
+                        <input type="email" name="Email" class="param-input" placeholder="e.g. user@email.com" />
                     </div>
                     <div class="input-group">
-                        <label class="input-label">Age</label>
-                        <input type="number" id="age" name="Age" class="param-input" readonly
-                               style="background:#f1f5f9; cursor:not-allowed;" />
+                        <label class="input-label">Temporary Password</label>
+                        <input type="password" name="TempPassword" class="param-input"
+                               placeholder="Set a temp password" />
                     </div>
-                </div>
 
-                <div id="studentFields" class="input-row">
-                    <div class="input-group">
-                        <label class="input-label">Grade</label>
-                        <select name="GradeLevel" class="param-input">
-                            @for (int i = 1; i <= 12; i++)
-                            {
-                                <option value="Grade @i">Grade @i</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="input-group">
-                        <label class="input-label">Section</label>
-                        <input type="text" name="Section" class="param-input" placeholder="e.g. St. Jude" />
-                    </div>
-                </div>
+                    <input type="hidden" id="roleValue" name="Role" value="Student" />
+                    <button type="submit" class="btn-save-modern">Create Account</button>
+                </form>
 
-                <div id="staffFields" class="input-group" style="display:none;">
-                    <label class="input-label">Staff Role</label>
-                    <select id="staffRole" class="param-input">
-                        <option value="Librarian">Librarian</option>
-                        <option value="Admin">Admin</option>
-                    </select>
-                </div>
-
-                <div class="input-group">
-                    <label class="input-label">Email</label>
-                    <input type="email" name="Email" class="param-input" placeholder="e.g. user@email.com" />
-                </div>
-                <div class="input-group">
-                    <label class="input-label">Temporary Password</label>
-                    <input type="password" name="TempPassword" class="param-input"
-                           placeholder="Set a temp password" />
-                </div>
-
-                <input type="hidden" id="roleValue" name="Role" value="Student" />
-                <button type="submit" class="btn-save-modern">Create Account</button>
-            </form>
-
+            </div>
         </div>
     </div>
-</div>
 
 
 @section Scripts {
@@ -766,15 +766,21 @@
                 });
 
                 // ── Modal functions — EXPOSE IMMEDIATELY ──
-                window.openAddUserModal = function() {
+                document.getElementById('addUserBtn')?.addEventListener('click', function() {
+    console.log('Add User button clicked!');
+});
+                window.openAddUserModal = function(e) {
+                    if (e) e.stopPropagation();
+                    document.getElementById('importCsvModal')?.classList.remove('show');
                     document.getElementById('addUserModal')?.classList.add('show');
-                };
+                 };
 
                 window.closeAddUserModal = function() {
                     document.getElementById('addUserModal')?.classList.remove('show');
                 };
 
                 window.openImportModal = function() {
+                    document.getElementById('addUserModal')?.classList.remove('show');
                     document.getElementById('importCsvModal')?.classList.add('show');
                 };
 
@@ -785,7 +791,10 @@
                 // ═══════════════════════════════════════════════════════════
                 // ✅ ADD BUTTON LISTENERS HERE (right after modal functions)
                 // ═══════════════════════════════════════════════════════════
-                document.getElementById('addUserBtn')?.addEventListener('click', window.openAddUserModal);
+                document.getElementById('addUserBtn')?.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    window.openAddUserModal();
+                });
                 document.getElementById('importBtn')?.addEventListener('click', window.openImportModal);
 
                 // Close modal on backdrop click

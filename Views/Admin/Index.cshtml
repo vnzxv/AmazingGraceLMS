@@ -69,6 +69,7 @@
         <div style="display: flex; flex-direction: column; gap: 15px;">
             <div class="stat-row"><strong>Total Students:</strong> <span style="color: #5c6bc0; font-weight: 900;">@Model.TotalStudents</span></div>
             <div class="stat-row"><strong>Total Librarians:</strong> <span style="color: #5c6bc0; font-weight: 900;">@Model.TotalLibrarians</span></div>
+            <div class="stat-row"><strong>Total Admins:</strong> <span style="color: #5c6bc0; font-weight: 900;">@Model.TotalAdmins</span></div>
             <div class="stat-row"><strong>Total Books:</strong> <span style="color: #5c6bc0; font-weight: 900;">@Model.TotalBooks</span></div>
         </div>
     </div>
@@ -109,13 +110,13 @@
         const inventoryCounts = @Html.Raw(Json.Serialize(Model.GenreCounts));
 
 
-        new Chart(document.getElementById('userChart'), {
+                new Chart(document.getElementById('userChart'), {
             type: 'doughnut',
             data: {
-                labels: ['Students', 'Librarians'],
+                labels: ['Students', 'Librarians', 'Admins'],
                 datasets: [{
-                    data: [@Model.TotalStudents, @Model.TotalLibrarians],
-                    backgroundColor: ['#5c6bc0', '#8e99f3']
+                    data: [@Model.TotalStudents, @Model.TotalLibrarians, @Model.TotalAdmins],
+                    backgroundColor: ['#5c6bc0', '#ffdf00', '#34d399']
                 }]
             },
             options: { responsive: true, maintainAspectRatio: false }
@@ -154,6 +155,7 @@
                 rHead.innerHTML = "<tr><th>User Type</th><th>Count</th></tr>";
                 rBody.innerHTML += `<tr><td>Students</td><td>@Model.TotalStudents</td></tr>`;
                 rBody.innerHTML += `<tr><td>Librarians</td><td>@Model.TotalLibrarians</td></tr>`;
+                rBody.innerHTML += `<tr><td>Admins</td><td>@Model.TotalAdmins</td></tr>`;
             } else if (type === 'inventory') {
                 rHead.innerHTML = "<tr><th>Category</th><th>Count</th><th>Status</th></tr>";
                 inventoryLabels.forEach((label, i) => {

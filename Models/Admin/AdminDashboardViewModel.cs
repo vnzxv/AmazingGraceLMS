@@ -7,6 +7,7 @@ namespace AmazingGraceMVC.Models.Admin
         // Library Overview
         public int TotalStudents { get; set; }
         public int TotalLibrarians { get; set; }
+        public int TotalAdmins { get; set; }
         public int TotalBooks { get; set; }
 
         // User distribution chart

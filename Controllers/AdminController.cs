@@ -33,6 +33,7 @@ namespace AmazingGraceMVC.Controllers
         {
             var totalStudents = await _context.Users.CountAsync(u => u.UserType == "Student");
             var totalLibrarians = await _context.Users.CountAsync(u => u.UserType == "Librarian");
+            var totalAdmins = await _context.Users.CountAsync(u => u.UserType == "Admin");
             var totalBooks = _context.Books == null ? 0 : await _context.Books.CountAsync();
             var genreGroup = await _context.Books
                 .GroupBy(b => b.Category)
@@ -79,6 +80,7 @@ namespace AmazingGraceMVC.Controllers
             {
                 TotalStudents = totalStudents,
                 TotalLibrarians = totalLibrarians,
+                TotalAdmins = totalAdmins,
                 TotalBooks = totalBooks,
                 Months = monthLabels,
                 MonthlyLoans = monthlyLoans,
@@ -199,6 +201,22 @@ namespace AmazingGraceMVC.Controllers
                 return RedirectToAction(nameof(ManageUsers));
             }
 
+            // Check duplicate UserID
+            var existingUserID = await _userManager.Users.AnyAsync(u => u.UserID == vm.UserID);
+            if (existingUserID)
+            {
+                TempData["Error"] = "A user with this ID number already exists.";
+                return RedirectToAction(nameof(ManageUsers));
+            }
+
+            // Check duplicate Email
+            var existingEmail = await _userManager.FindByEmailAsync(vm.Email);
+            if (existingEmail != null)
+            {
+                TempData["Error"] = "A user with this email already exists.";
+                return RedirectToAction(nameof(ManageUsers));
+            }
+
             if (!await _roleManager.RoleExistsAsync(vm.Role))
             {
                 var roleCreate = await _roleManager.CreateAsync(new IdentityRole(vm.Role));
@@ -222,6 +240,7 @@ namespace AmazingGraceMVC.Controllers
                 Birthday = vm.Birthday,
                 GradeLevel = vm.GradeLevel,
                 Section = vm.Section,
+                UserType = vm.Role,
             };
 
             var createResult = await _userManager.CreateAsync(user, vm.TempPassword);
@@ -557,7 +576,7 @@ namespace AmazingGraceMVC.Controllers
                     Birthday = birthday,
                     GradeLevel = string.IsNullOrWhiteSpace(gradeLevel) ? null : gradeLevel,
                     Section = string.IsNullOrWhiteSpace(section) ? null : section,
-                    UserType = role == "Student" ? "Student" : "Staff",
+                    UserType = role,
                 };
 
                 var result = await _userManager.CreateAsync(user, password);
