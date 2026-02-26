@@ -75,7 +75,7 @@ namespace AmazingGraceMVC.Controllers
                     return RedirectToAction("Index", "Admin");
 
                 if (roles.Contains("Librarian"))
-                    return RedirectToAction("ViewInventory", "Inventory");  // ✅ FIXED
+                    return RedirectToAction("Index", "Librarian");  
 
                 if (roles.Contains("Student"))
                     return RedirectToAction("Index", "Student");

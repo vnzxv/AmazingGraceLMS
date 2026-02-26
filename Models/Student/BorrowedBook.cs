@@ -8,5 +8,6 @@ namespace AmazingGraceMVC.Models.Student
         public DateTime PickupDate { get; set; }
         public TimeSpan PickupTime { get; set; }
         public DateTime DueDate { get; set; }
+        public bool IsReturned { get; set; }
     }
 }

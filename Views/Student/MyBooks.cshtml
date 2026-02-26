@@ -1,9 +1,9 @@
 @using AmazingGraceMVC.Models.Student
 @model List<AmazingGraceMVC.Models.Student.BorrowedBook>
-
 @{
     Layout = "~/Views/Shared/Student/_StudentLayout.cshtml";
     ViewData["Title"] = "My Borrowed Books";
+    ViewData["ActivePage"] = "MyBooks";
 }
 
 <style>
@@ -12,10 +12,11 @@
         gap: 15px;
         margin-bottom: 30px;
         padding-left: 10px;
+        flex-wrap: wrap;
     }
 
     .category-pill {
-        background: rgba(255, 255, 255, 0.6);
+        background: rgba(255,255,255,0.6);
         padding: 10px 25px;
         border-radius: 50px;
         text-decoration: none;
@@ -25,22 +26,22 @@
         align-items: center;
         gap: 8px;
         transition: 0.3s;
-        border: 1px solid rgba(255, 255, 255, 0.3);
+        border: 1px solid rgba(255,255,255,0.3);
         white-space: nowrap;
     }
 
         .category-pill:hover {
-            background: rgba(255, 255, 255, 0.9);
+            background: rgba(255,255,255,0.9);
             transform: translateY(-2px);
         }
 
     .borrow-card {
-        background: rgba(255, 255, 255, 0.4);
+        background: rgba(255,255,255,0.4);
         backdrop-filter: blur(15px);
         border-radius: 50px;
-        padding: 60px;
-        min-height: 500px;
-        border: 1px solid rgba(255, 255, 255, 0.2);
+        padding: 40px 50px;
+        min-height: 400px;
+        border: 1px solid rgba(255,255,255,0.2);
         position: relative;
         box-shadow: 0 10px 30px rgba(0,0,0,0.05);
     }
@@ -57,16 +58,63 @@
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
-        font-size: 1.4rem;
+        font-size: 1.2rem;
         font-weight: 700;
         color: #4b5563;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    .book-loan-card {
+        background: rgba(255,255,255,0.85);
+        width: 420px;
+        display: flex;
+        gap: 20px;
+        padding: 24px;
+        border-radius: 30px;
+        margin-bottom: 16px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        transition: transform 0.2s;
+    }
+
+        .book-loan-card:hover {
+            transform: translateY(-2px);
+        }
+
+    .status-badge {
+        display: inline-block;
+        padding: 4px 14px;
+        border-radius: 20px;
+        font-size: 0.78rem;
+        font-weight: 800;
+        margin-top: 8px;
+    }
+
+    .badge-active {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    .badge-pending {
+        background: #fef9c3;
+        color: #854d0e;
+    }
+
+    .badge-returned {
+        background: #e0e7ff;
+        color: #3730a3;
+    }
+
+    .badge-overdue {
+        background: #fee2e2;
+        color: #991b1b;
     }
 
     .back-arrow {
         position: absolute;
-        bottom: 40px;
+        bottom: 30px;
         right: 40px;
-        font-size: 1.5rem;
+        font-size: 1.4rem;
         color: #1e293b;
         cursor: pointer;
         transition: 0.2s;
@@ -85,35 +133,81 @@
     <a href="#" class="category-pill">🎨 Arts and Music</a>
 </div>
 
-
 <div class="borrow-card">
     <div class="card-header-text">Book Borrowing Summary</div>
 
-    <div class="active-loan-display" style="display: flex; flex-wrap: wrap; gap: 20px; padding: 20px;">
+    <div style="display:flex; flex-wrap:wrap; gap:20px;">
         @if (Model != null && Model.Any())
         {
             @foreach (var book in Model)
             {
-                <div class="bubbly-card" style="background: rgba(255, 255, 255, 0.8); width: 450px; display: flex; gap: 20px; padding: 20px; border-radius: 40px; margin-bottom: 15px;">
-                    @* Use @book.ImagePath to show the actual borrowed book image *@
-                    <img src="@book.ImagePath" style="width: 120px; border-radius: 20px; object-fit: cover;" onerror="this.src='/images/default_book.jpg';" />
+                bool isReturned = book.IsReturned;
+                bool isUpcoming = !isReturned && book.PickupDate > DateTime.Today;
+                bool isOverdue = !isReturned && book.DueDate < DateTime.Today;
 
-                    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center;">
-                        <span style="background: #cbd5e1; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 800; align-self: flex-start; margin-bottom: 10px;">@book.Title</span>
-                        <p style="margin: 0; font-weight: 700; color: #1e293b;">Active Loan</p>
-                        <p style="margin-top: 15px; color: #ef4444; font-weight: 800; font-size: 0.8rem;">Due: @book.DueDate.ToString("MMMM dd, yyyy")</p>
+                string badgeClass;
+                string badgeLabel;
+
+                if (isReturned)
+                {
+                    badgeClass = "badge-returned";
+                    badgeLabel = "✅ Returned";
+                }
+                else if (isUpcoming)
+                {
+                    badgeClass = "badge-pending";
+                    badgeLabel = "⏳ Pending Pickup";
+                }
+                else if (isOverdue)
+                {
+                    badgeClass = "badge-overdue";
+                    badgeLabel = "⚠️ Overdue";
+                }
+                else
+                {
+                    badgeClass = "badge-active";
+                    badgeLabel = "📖 Active Loan";
+                }
+
+                <div class="book-loan-card">
+                    <img src="@(string.IsNullOrEmpty(book.ImagePath) ? "/images/book_placeholder.png" : book.ImagePath)"
+                         style="width:100px; height:130px; border-radius:16px; object-fit:cover; flex-shrink:0;"
+                         onerror="this.src='/images/book_placeholder.png'" />
+
+                    <div style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+                        <span style="background:#e2e8f0; padding:4px 12px; border-radius:20px;
+                                             font-size:0.78rem; font-weight:800; align-self:flex-start;
+                                             margin-bottom:8px; color:#1e293b;">
+                            @book.Title
+                        </span>
+
+                        <span class="status-badge @badgeClass">@badgeLabel</span>
+
+                        <p style="margin-top:10px; color:#475569; font-size:0.82rem; font-weight:600;">
+                            Due: <span style="color:#ef4444; font-weight:800;">
+                                @book.DueDate.ToString("MMMM dd, yyyy")
+                            </span>
+                        </p>
+
+                        @if (isUpcoming && !isReturned)
+                        {
+                            <p style="font-size:0.78rem; color:#92400e; margin-top:4px; font-weight:600;">
+                                Waiting for librarian confirmation.
+                            </p>
+                        }
                     </div>
                 </div>
             }
         }
         else
         {
-            <div class="empty-state-text">You haven't borrowed any books yet!</div>
+            <div class="empty-state-text">
+                📚 You haven't borrowed any books yet!
+            </div>
         }
     </div>
-</div>
 
-<a href="@Url.Action("Index", "Student")" class="back-arrow">
-    <i class="fa-solid fa-arrow-left"></i>
-</a>
+    <a href="@Url.Action("Index", "Student")" class="back-arrow">
+        <i class="fa-solid fa-arrow-left"></i>
+    </a>
 </div>
