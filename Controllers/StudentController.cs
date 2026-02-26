@@ -3,6 +3,7 @@ using AmazingGraceMVC.Data;
 using AmazingGraceMVC.Models.Entities;
 using AmazingGraceMVC.Models.Student;
 using AmazingGraceMVC.Models.ViewModels;
+using AmazingGraceMVC.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,12 +14,18 @@ namespace AmazingGraceMVC.Controllers
     {
         private readonly AmazingGraceMVCContext _context;
         private readonly UserManager<AmazingGraceMVCUser> _userManager;
+        private readonly RecommenderAgent _recommender;
 
-        public StudentController(AmazingGraceMVCContext context, UserManager<AmazingGraceMVCUser> userManager)
+        public StudentController(
+            AmazingGraceMVCContext context,
+            UserManager<AmazingGraceMVCUser> userManager,
+            RecommenderAgent recommender)
         {
             _context = context;
             _userManager = userManager;
+            _recommender = recommender;
         }
+
         public async Task<IActionResult> Index()
         {
             var user = await _userManager.GetUserAsync(User);
@@ -28,26 +35,7 @@ namespace AmazingGraceMVC.Controllers
             ViewData["UserRole"] = "Student";
             ViewData["ActivePage"] = "Home";
 
-            bool hasLoans = await _context.Loans.AnyAsync(l => l.UserId == user.Id);
-            // Histoery
-            if (!hasLoans)
-            {
-                var demoBooks = await _context.Books.Take(3).ToListAsync(); 
-                foreach (var book in demoBooks)
-                {
-                    _context.Loans.Add(new Loan
-                    {
-                        BookId = book.BookId,
-                        UserId = user.Id,
-                        BorrowedAt = DateTime.Now.AddDays(-30),
-                        DueAt = DateTime.Now.AddDays(-20),     
-                        ReturnedAt = DateTime.Now.AddDays(-18), 
-                        Status = "Returned"
-                    });
-                }
-                await _context.SaveChangesAsync();
-            }
-
+            // Reading History: only real loans for this student
             var recentLoans = await _context.Loans
                 .Where(l => l.UserId == user.Id)
                 .OrderByDescending(l => l.BorrowedAt)
@@ -57,28 +45,29 @@ namespace AmazingGraceMVC.Controllers
 
             ViewData["RecentLoans"] = recentLoans;
 
+            // Pending book suggestions by this student
             var bookSuggestions = await _context.BookSuggestions
-                .Join(
-                    _context.Users,
-                    bs => bs.UserId,
-                    u => u.Id,
-                    (bs, u) => new BookSuggestionViewModel
-                    {
-                        Id = bs.SuggestionId,
-                        BookTitle = bs.Title,
-                        Author = bs.Author,
-                        StudentName = u.FirstName + " " + u.LastName,
-                        CreatedAt = bs.CreatedAt
-                    }
-                )
+                .Where(bs => bs.UserId == user.Id && bs.Status == SuggestionStatus.Pending)
                 .OrderByDescending(bs => bs.CreatedAt)
                 .Take(5)
+                .Select(bs => new BookSuggestionViewModel
+                {
+                    Id = bs.SuggestionId,
+                    BookTitle = bs.Title,
+                    Author = bs.Author,
+                    CreatedAt = bs.CreatedAt
+                })
                 .ToListAsync();
 
             ViewData["BookSuggestions"] = bookSuggestions;
 
+            // Book recommendations via contextual bandit
+            var recommendedBooks = await _recommender.RecommendAsync(user, topN: 4);
+            ViewData["RecommendedBooks"] = recommendedBooks;
+
             return View("~/Views/Student/Index.cshtml");
         }
+
         public async Task<IActionResult> MyBooks()
         {
             var user = await _userManager.GetUserAsync(User);
@@ -100,8 +89,9 @@ namespace AmazingGraceMVC.Controllers
             }).ToList();
 
             ViewData["ActivePage"] = "MyBooks";
-            return View(borrowedBooks); 
+            return View(borrowedBooks);
         }
+
         public async Task<IActionResult> MyTransactions()
         {
             var user = await _userManager.GetUserAsync(User);
@@ -124,7 +114,8 @@ namespace AmazingGraceMVC.Controllers
                 ReturnDate = l.ReturnedAt,
                 Status = l.Status,
                 BorrowerName = l.User.UserName,
-                FineAmount = (l.DueAt.HasValue && l.DueAt.Value < DateTime.Now && l.Status != "Returned") ? CalculateFine(l.DueAt.Value, l.ReturnedAt)
+                FineAmount = (l.DueAt.HasValue && l.DueAt.Value < DateTime.Now && l.Status != "Returned")
+                    ? CalculateFine(l.DueAt.Value, l.ReturnedAt)
                     : 0m
             }).ToList();
 
@@ -132,12 +123,12 @@ namespace AmazingGraceMVC.Controllers
             return View(transactions);
         }
 
-        // fine calculations (10 petot)
         private decimal CalculateFine(DateTime dueDate, DateTime? returnDate)
         {
             var daysLate = ((returnDate ?? DateTime.Now) - dueDate).Days;
-            return daysLate > 0 ? daysLate * 10m : 0m; 
+            return daysLate > 0 ? daysLate * 10m : 0m;
         }
+
         [HttpPost]
         public async Task<IActionResult> RequestBook(string book_title, string book_author)
         {
@@ -172,61 +163,59 @@ namespace AmazingGraceMVC.Controllers
             TempData["PendingMessage"] = "Your book request is now pending approval.";
             return RedirectToAction("Index");
         }
-        // Recommended Books yes
-        public async Task<IActionResult> Recommended()
+
+        public async Task<IActionResult> Recommended(string? category)
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return Unauthorized();
 
-            // Last accepted loan yes
-            var lastLoan = await _context.Loans
-                .Where(l => l.UserId == user.Id && l.Status == "Accepted")
-                .OrderByDescending(l => l.BorrowedAt)
-                .Include(l => l.Book)
-                .FirstOrDefaultAsync();
+            // Use contextual bandit for recommendations, filtered by category if selected
+            var recommendedBooks = await _recommender.RecommendAsync(user, topN: 8, category: category);
 
-            // Already borrowed books yes
-            var borrowedBookIds = await _context.Loans
-                .Where(l => l.UserId == user.Id)
-                .Select(l => l.BookId)
-                .ToListAsync();
-
-            // Candidate books: not yet borrowed yes
-            var candidateBooks = await _context.Books
-                .Where(b => !borrowedBookIds.Contains(b.BookId))
-                .ToListAsync();
-
-            List<Book> recommendedBooks;
-
-            if (lastLoan != null)
-            {
-                // Recommend similar category yes
-                recommendedBooks = candidateBooks
-                    .Where(b => b.Category == lastLoan.Book.Category)
-                    .OrderBy(_ => Guid.NewGuid())
-                    .Take(8)
-                    .ToList();
-            }
-            else
-            {
-                // Random recommendations for first-time login
-                recommendedBooks = candidateBooks
-                    .OrderBy(_ => Guid.NewGuid())
-                    .Take(5)
-                    .ToList();
-            }
+            // If no books found in category, fall back to bandit without category filter
+            if (!recommendedBooks.Any() && !string.IsNullOrWhiteSpace(category))
+                recommendedBooks = await _recommender.RecommendAsync(user, topN: 8);
 
             var viewModel = new RecommendationViewModel
             {
                 StudentName = $"{user.FirstName} {user.LastName}",
-                RecommendedBooks = recommendedBooks
+                RecommendedBooks = recommendedBooks,
+                SelectedCategory = category
             };
 
             ViewData["ActivePage"] = "Recommended";
             return View(viewModel);
         }
 
-        // Book Details yes
+        public async Task<IActionResult> Search(string query)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Unauthorized();
+
+            List<Book> books = new();
+
+            if (!string.IsNullOrWhiteSpace(query))
+            {
+                books = await _context.Books
+                    .Where(b =>
+                        b.Title.Contains(query) ||
+                        b.Author.Contains(query) ||
+                        (b.Category != null && b.Category.Contains(query)))
+                    .ToListAsync();
+            }
+
+            var viewModel = new RecommendationViewModel
+            {
+                StudentName = $"{user.FirstName} {user.LastName}",
+                RecommendedBooks = books,
+                SelectedCategory = null
+            };
+
+            ViewData["ActivePage"] = "Recommended";
+            ViewData["SearchQuery"] = query;
+            return View("Recommended", viewModel);
+        }
+
         public async Task<IActionResult> Details(int id)
         {
             var book = await _context.Books.FindAsync(id);
@@ -236,7 +225,6 @@ namespace AmazingGraceMVC.Controllers
             return View(book);
         }
 
-        // Borrow Book Page yes
         public async Task<IActionResult> Borrow(int id)
         {
             var book = await _context.Books.FindAsync(id);
@@ -246,7 +234,6 @@ namespace AmazingGraceMVC.Controllers
             return View(book);
         }
 
-        // Process Borrow yes
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ProcessBorrow(int BookId)
@@ -257,7 +244,6 @@ namespace AmazingGraceMVC.Controllers
             var book = await _context.Books.FindAsync(BookId);
             if (book == null) return NotFound();
 
-            // Prevent duplicate borrow
             bool alreadyBorrowed = await _context.Loans
                 .AnyAsync(l => l.BookId == BookId && l.UserId == user.Id && l.Status == "Borrowed");
 
@@ -279,6 +265,9 @@ namespace AmazingGraceMVC.Controllers
 
             _context.Loans.Add(loan);
             await _context.SaveChangesAsync();
+
+            // Tell the bandit this student borrowed this book (+1 reward)
+            await _recommender.UpdateScoreAsync(user.Id, BookId, liked: true);
 
             TempData["SuccessMessage"] = $"You successfully borrowed '{book.Title}'!";
             return RedirectToAction("MyBooks");

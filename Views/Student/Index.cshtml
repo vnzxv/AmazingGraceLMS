@@ -1,10 +1,16 @@
 ﻿@using AmazingGraceMVC.Models.Entities
+@using AmazingGraceMVC.Models.ViewModels
 @model dynamic
 @{
     Layout = "~/Views/Shared/Student/_StudentLayout.cshtml";
     ViewData["Title"] = "Student Home";
     ViewData["ActivePage"] = "Home";
+
+    var recentLoans = ViewData["RecentLoans"] as List<Loan> ?? new List<Loan>();
+    var bookSuggestions = ViewData["BookSuggestions"] as List<BookSuggestionViewModel> ?? new List<BookSuggestionViewModel>();
+    var recommendedBooks = ViewData["RecommendedBooks"] as List<Book> ?? new List<Book>();
 }
+
 <style>
     .success-card {
         background-color: #e6f9ed;
@@ -83,36 +89,32 @@
 
 <link rel="stylesheet" href="~/css/Student/student-dashboard.css" />
 
-
-
 <div class="dashboard-grid">
     <div class="main-column">
 
         <div class="bubbly-card">
             <span class="card-label">Request a Book</span>
-                @if (TempData["SuccessMessage"] != null)
-                {
-                    <div class="success-card">
-                        @TempData["SuccessMessage"]
-                    </div>
-                }
+            @if (TempData["SuccessMessage"] != null)
+            {
+                <div class="success-card">@TempData["SuccessMessage"]</div>
+            }
+            @if (TempData["PendingMessage"] != null)
+            {
+                <div class="success-card">@TempData["PendingMessage"]</div>
+            }
             @if (TempData["ErrorMessage"] != null)
             {
-                <div class="error-card">
-                    @TempData["ErrorMessage"]
-                </div>
+                <div class="error-card">@TempData["ErrorMessage"]</div>
             }
             <form asp-controller="Student" asp-action="RequestBook" method="post" class="request-form">
                 <div class="form-group">
                     <label for="book_title">Book Title</label>
                     <input type="text" id="book_title" name="book_title" placeholder="What book are you looking for?" required>
                 </div>
-
                 <div class="form-group">
-                    <label for="book_author">Author <span class="optional-text"></span></label>
+                    <label for="book_author">Author</label>
                     <input type="text" id="book_author" name="book_author" placeholder="Who wrote it?">
                 </div>
-
                 <button type="submit" class="request-btn">Send Request</button>
             </form>
         </div>
@@ -120,59 +122,67 @@
         <div class="bubbly-card">
             <span class="card-label">Book Recommendation</span>
             <div class="book-circle-list">
-                <div class="book-circle"><img src="~/images/little_prince.jpg" /></div>
-                <div class="book-circle"><img src="~/images/lightning_thief.jpg" /></div>
-                <div class="book-circle"><img src="~/images/harry_potter.jpg" /></div>
-
-                <div class="book-circle"><img src="~/images/narnia.jpg" /></div>
+                @if (recommendedBooks.Any())
+                {
+                    @foreach (var book in recommendedBooks)
+                    {
+                        <a href="/Student/Details/@book.BookId">
+                            <div class="book-circle">
+                                <img src="@book.BookCoverUrl"
+                                     alt="@book.Title"
+                                     onerror="this.src='/images/book_placeholder.png'"
+                                     title="@book.Title" />
+                            </div>
+                        </a>
+                    }
+                }
+                else
+                {
+                    <p style="color:#94a3b8; font-size:0.9rem;">No recommendations yet.</p>
+                }
             </div>
         </div>
     </div>
+
     <div class="bubbly-card">
         <span class="card-label">Reading History</span>
 
-        @* Combine Recent Loans and Pending Suggestions *@
-        @{
-            var pendingSuggestions = ViewData["BookSuggestions"] as List<dynamic> ?? new List<dynamic>();
-            var recentLoans = ViewData["RecentLoans"] as List<Loan> ?? new List<Loan>();
-        }
-
-        @if (recentLoans.Any() || pendingSuggestions.Any())
+        @if (recentLoans.Any() || bookSuggestions.Any())
         {
             <ul class="reading-history-list">
 
-                @* Pending Book Requests *@
-                @foreach (var suggestion in pendingSuggestions)
+                @* Pending Book Requests by this student *@
+                @foreach (var suggestion in bookSuggestions)
                 {
                     <li class="history-item">
                         <div class="history-left">
                             <img src="~/images/book_placeholder.png" class="history-book-img" />
                         </div>
                         <div class="history-right">
-                            <strong class="history-title">@suggestion.Title</strong><br />
+                            <strong class="history-title">@suggestion.BookTitle</strong><br />
                             <span class="history-dates">
                                 Requested: @suggestion.CreatedAt.ToString("MMM dd, yyyy")
-                            </span>
-                            <span class="history-status status-pending">
-                                Pending Request
-                            </span>
+                            </span><br />
+                            <span class="history-status status-pending">Pending Request</span>
                         </div>
                     </li>
                 }
 
-                @* Recent Loans *@
+                @* Actual loan history *@
                 @foreach (var loan in recentLoans)
                 {
                     <li class="history-item">
                         <div class="history-left">
-                            <img src="~/images/book_placeholder.png" class="history-book-img" />
+                            <img src="@(loan.Book?.BookCoverUrl ?? "/images/book_placeholder.png")"
+                                 class="history-book-img"
+                                 onerror="this.src='/images/book_placeholder.png'" />
                         </div>
                         <div class="history-right">
-                            <strong class="history-title">@loan.Book.Title</strong><br />
+                            <strong class="history-title">@loan.Book?.Title</strong><br />
                             <span class="history-dates">
                                 Borrowed: @loan.BorrowedAt.ToString("MMM dd, yyyy") <br />
                                 Returned: @(loan.ReturnedAt?.ToString("MMM dd, yyyy") ?? "Not returned yet")
-                            </span>
+                            </span><br />
                             <span class="history-status @(loan.ReturnedAt != null ? "status-returned" : "status-pending")">
                                 @(loan.ReturnedAt != null ? "Returned" : "Pending")
                             </span>
@@ -184,7 +194,7 @@
         else
         {
             <div class="empty-msg" style="flex-grow: 1; text-align:center;">
-                <span style="font-size: 2rem; display:block; margin-bottom: 10px;"></span>
+                <span style="font-size: 2rem; display:block; margin-bottom: 10px;">📚</span>
                 No history yet.<br>Start reading to fill this up!
             </div>
         }
