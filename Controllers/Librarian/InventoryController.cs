@@ -17,8 +17,21 @@ namespace AmazingGraceMVC.Controllers.Librarian
         {
             _context = context;
         }
+
+        // ── Helper: sets the ViewData every Librarian page needs ──────────────
+        private void SetLibrarianViewData(string activePage = "Inventory", string inventoryTab = "View")
+        {
+            ViewData["UserRole"] = "Librarian";
+            ViewData["UserName"] = User.Identity?.Name ?? "Librarian";
+            ViewData["ActivePage"] = activePage;
+            ViewData["InventoryTab"] = inventoryTab;
+        }
+
+        // ── ViewInventory ──────────────────────────────────────────────────────
         public async Task<IActionResult> ViewInventory()
         {
+            SetLibrarianViewData("Inventory", "View");
+
             var books = await _context.Books
                 .Select(b => new BookViewModel
                 {
@@ -38,14 +51,16 @@ namespace AmazingGraceMVC.Controllers.Librarian
 
             return View("~/Views/Librarian/ViewInventory.cshtml", books);
         }
+
+        // ── AddInventory GET ───────────────────────────────────────────────────
         [HttpGet]
         public IActionResult AddInventory()
         {
-            ViewData["ActivePage"] = "Inventory";
-            ViewData["InventoryTab"] = "Add";
+            SetLibrarianViewData("Inventory", "Add");
             return View("~/Views/Librarian/addInventory.cshtml", new BookViewModel());
         }
 
+        // ── AddInventory POST ──────────────────────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> AddInventory(BookViewModel model)
@@ -53,7 +68,10 @@ namespace AmazingGraceMVC.Controllers.Librarian
             ModelState.Remove(nameof(BookViewModel.BookID));
 
             if (!ModelState.IsValid)
+            {
+                SetLibrarianViewData("Inventory", "Add");
                 return View("~/Views/Librarian/addInventory.cshtml", model);
+            }
 
             if (model.CoverImageUpload != null && model.CoverImageUpload.Length > 0)
             {
@@ -68,18 +86,14 @@ namespace AmazingGraceMVC.Controllers.Librarian
                 Isbn = model.Isbn,
                 AccessionNo = model.AccessionNo,
                 Category = model.Genre,
-
                 PublishingHouse = model.PublishingHouse,
                 CopyrightYear = model.CopyrightYear,
                 DeweyDecimal = model.DeweyDecimal,
-
                 PhysicalFeature = model.PhysicalFeature,
                 Classification = model.Classification,
                 Summary = model.Summary,
-
                 TotalCopies = model.NumCopies,
                 AvailableCopies = model.NumCopies,
-
                 BookCoverUrl = model.BookCoverUrl,
                 CreatedAt = DateTime.UtcNow
             };
@@ -89,43 +103,47 @@ namespace AmazingGraceMVC.Controllers.Librarian
 
             TempData["SuccessMessage"] = "Book added successfully.";
             return RedirectToAction(nameof(ViewInventory));
-
         }
+
+        // ── Alias routes ───────────────────────────────────────────────────────
         [HttpGet]
         public Task<IActionResult> Index() => ViewInventory();
+
         [HttpGet]
         public Task<IActionResult> Inventory() => ViewInventory();
+
+        // ── Edit GET ───────────────────────────────────────────────────────────
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
+            SetLibrarianViewData("Inventory", "View");
+
             var book = await _context.Books.FindAsync(id);
             if (book == null) return NotFound();
 
             var model = new BookViewModel
             {
                 BookID = book.BookId,
-
                 Title = book.Title,
                 Author = book.Author,
                 Isbn = book.Isbn,
                 AccessionNo = book.AccessionNo,
                 Genre = book.Category,
-
                 PublishingHouse = book.PublishingHouse,
                 CopyrightYear = book.CopyrightYear,
                 DeweyDecimal = book.DeweyDecimal,
-
                 PhysicalFeature = book.PhysicalFeature,
                 Classification = book.Classification,
                 Summary = book.Summary,
-
                 NumCopies = book.TotalCopies,
                 AvailableCopies = book.AvailableCopies,
                 BookCoverUrl = book.BookCoverUrl
             };
+
             return View("~/Views/Librarian/edit.cshtml", model);
         }
 
+        // ── Edit POST ──────────────────────────────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, BookViewModel model)
@@ -134,10 +152,10 @@ namespace AmazingGraceMVC.Controllers.Librarian
 
             if (!ModelState.IsValid)
             {
-                ViewData["ActivePage"] = "Inventory";
-                ViewData["InventoryTab"] = "View";
+                SetLibrarianViewData("Inventory", "View");
                 return View("~/Views/Librarian/edit.cshtml", model);
             }
+
             var actualId = id > 0 ? id : model.BookID;
 
             var book = await _context.Books.FindAsync(actualId);
@@ -158,8 +176,7 @@ namespace AmazingGraceMVC.Controllers.Librarian
                 ModelState.AddModelError(nameof(BookViewModel.NumCopies),
                     $"Cannot set total copies to {model.NumCopies}. There are already {borrowedCount} copies on loan.");
 
-                ViewData["ActivePage"] = "Inventory";
-                ViewData["InventoryTab"] = "View";
+                SetLibrarianViewData("Inventory", "View");
                 return View("~/Views/Librarian/edit.cshtml", model);
             }
 
@@ -168,15 +185,12 @@ namespace AmazingGraceMVC.Controllers.Librarian
             book.Isbn = model.Isbn;
             book.AccessionNo = model.AccessionNo;
             book.Category = model.Genre;
-
             book.PublishingHouse = model.PublishingHouse;
             book.CopyrightYear = model.CopyrightYear;
             book.DeweyDecimal = model.DeweyDecimal;
-
             book.PhysicalFeature = model.PhysicalFeature;
             book.Classification = model.Classification;
             book.Summary = model.Summary;
-
             book.TotalCopies = model.NumCopies;
             book.AvailableCopies = model.NumCopies - borrowedCount;
 
@@ -185,28 +199,13 @@ namespace AmazingGraceMVC.Controllers.Librarian
             TempData["SuccessMessage"] = "Updated successfully!";
             return RedirectToAction("Edit", new { id = model.BookID });
         }
-        private async Task<string?> SaveCoverAsync(IFormFile? file)
-        {
-            if (file == null || file.Length == 0) return null;
-            var allowed = new[] { ".jpg", ".jpeg", ".png", ".webp" };
-            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-            if (!allowed.Contains(ext)) return null;
 
-            var uploadsRoot = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "book-covers");
-            Directory.CreateDirectory(uploadsRoot);
-
-            var fileName = $"{Guid.NewGuid()}{ext}";
-            var filePath = Path.Combine(uploadsRoot, fileName);
-
-            using (var stream = new FileStream(filePath, FileMode.Create))
-            {
-                await file.CopyToAsync(stream);
-            }
-            return $"/uploads/book-covers/{fileName}";
-        }
+        // ── Delete GET ─────────────────────────────────────────────────────────
         [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
+            SetLibrarianViewData("Inventory", "View");
+
             var book = await _context.Books.FindAsync(id);
             if (book == null) return NotFound();
 
@@ -218,11 +217,13 @@ namespace AmazingGraceMVC.Controllers.Librarian
                 AccessionNo = book.AccessionNo,
                 Genre = book.Category,
                 NumCopies = book.TotalCopies,
-
                 BookCoverUrl = book.BookCoverUrl
             };
+
             return View("~/Views/Librarian/delete.cshtml", model);
         }
+
+        // ── Delete POST ────────────────────────────────────────────────────────
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
@@ -230,17 +231,23 @@ namespace AmazingGraceMVC.Controllers.Librarian
             var book = await _context.Books
                 .Include(b => b.Loans)
                 .FirstOrDefaultAsync(b => b.BookId == id);
+
             if (book == null) return NotFound();
+
             var hasActiveLoan = book.Loans.Any(l => l.ReturnedAt == null);
             if (hasActiveLoan)
             {
                 TempData["Error"] = "Cannot delete: book has active borrow transactions.";
                 return RedirectToAction(nameof(ViewInventory));
             }
+
             _context.Books.Remove(book);
             await _context.SaveChangesAsync();
+
             return RedirectToAction(nameof(ViewInventory));
         }
+
+        // ── ImportBooks POST ───────────────────────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ImportBooks(IFormFile csvFile)
@@ -250,22 +257,27 @@ namespace AmazingGraceMVC.Controllers.Librarian
                 TempData["ImportError"] = "Please select a CSV file to upload.";
                 return RedirectToAction(nameof(ViewInventory));
             }
+
             if (!csvFile.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
             {
                 TempData["ImportError"] = "Only .csv files are accepted.";
                 return RedirectToAction(nameof(ViewInventory));
             }
+
             var created = 0;
             var skipped = new List<string>();
             var errors = new List<string>();
             var rowNum = 1;
+
             using var reader = new System.IO.StreamReader(csvFile.OpenReadStream());
             var header = await reader.ReadLineAsync();
+
             if (header == null)
             {
                 TempData["ImportError"] = "CSV file is empty.";
                 return RedirectToAction(nameof(ViewInventory));
             }
+
             var expectedCols = new[]
             {
                 "title", "author", "isbn", "accessionno", "category",
@@ -273,6 +285,7 @@ namespace AmazingGraceMVC.Controllers.Librarian
                 "physicalfeature", "classification", "summary",
                 "totalcopies", "bookcoverurl"
             };
+
             var headerCols = header.Split(',')
                 .Select(h => h.Trim().Trim('"').ToLower().Replace(" ", ""))
                 .ToArray();
@@ -313,7 +326,6 @@ namespace AmazingGraceMVC.Controllers.Librarian
                 var totalCopiesStr = GetCol(cols, "totalcopies");
                 var bookCoverUrl = GetCol(cols, "bookcoverurl");
 
-                //Validationss
                 if (string.IsNullOrWhiteSpace(title))
                 {
                     errors.Add($"Row {rowNum}: Title is required.");
@@ -332,8 +344,7 @@ namespace AmazingGraceMVC.Controllers.Librarian
 
                 if (!string.IsNullOrWhiteSpace(isbn))
                 {
-                    var existingByIsbn = await _context.Books
-                        .FirstOrDefaultAsync(b => b.Isbn == isbn);
+                    var existingByIsbn = await _context.Books.FirstOrDefaultAsync(b => b.Isbn == isbn);
                     if (existingByIsbn != null)
                     {
                         skipped.Add($"{title} (ISBN {isbn} already exists)");
@@ -343,8 +354,7 @@ namespace AmazingGraceMVC.Controllers.Librarian
 
                 if (!string.IsNullOrWhiteSpace(accessionNo))
                 {
-                    var existingByAccession = await _context.Books
-                        .FirstOrDefaultAsync(b => b.AccessionNo == accessionNo);
+                    var existingByAccession = await _context.Books.FirstOrDefaultAsync(b => b.AccessionNo == accessionNo);
                     if (existingByAccession != null)
                     {
                         skipped.Add($"{title} (AccessionNo {accessionNo} already exists)");
@@ -354,9 +364,7 @@ namespace AmazingGraceMVC.Controllers.Librarian
 
                 int? copyrightYear = null;
                 if (!string.IsNullOrWhiteSpace(copyrightYearStr) && int.TryParse(copyrightYearStr, out var year))
-                {
                     copyrightYear = year;
-                }
 
                 var book = new Book
                 {
@@ -372,7 +380,7 @@ namespace AmazingGraceMVC.Controllers.Librarian
                     Classification = string.IsNullOrWhiteSpace(classification) ? null : classification,
                     Summary = string.IsNullOrWhiteSpace(summary) ? null : summary,
                     TotalCopies = totalCopies,
-                    AvailableCopies = totalCopies, // initially all available
+                    AvailableCopies = totalCopies,
                     BookCoverUrl = string.IsNullOrWhiteSpace(bookCoverUrl) ? null : bookCoverUrl,
                     CreatedAt = DateTime.UtcNow
                 };
@@ -400,6 +408,31 @@ namespace AmazingGraceMVC.Controllers.Librarian
 
             return RedirectToAction(nameof(ViewInventory));
         }
+
+        // ── SaveCoverAsync ─────────────────────────────────────────────────────
+        private async Task<string?> SaveCoverAsync(IFormFile? file)
+        {
+            if (file == null || file.Length == 0) return null;
+
+            var allowed = new[] { ".jpg", ".jpeg", ".png", ".webp" };
+            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+            if (!allowed.Contains(ext)) return null;
+
+            var uploadsRoot = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "book-covers");
+            Directory.CreateDirectory(uploadsRoot);
+
+            var fileName = $"{Guid.NewGuid()}{ext}";
+            var filePath = Path.Combine(uploadsRoot, fileName);
+
+            using (var stream = new FileStream(filePath, FileMode.Create))
+            {
+                await file.CopyToAsync(stream);
+            }
+
+            return $"/uploads/book-covers/{fileName}";
+        }
+
+        // ── SplitCsvLine ───────────────────────────────────────────────────────
         private static string[] SplitCsvLine(string line)
         {
             var result = new List<string>();
@@ -415,6 +448,7 @@ namespace AmazingGraceMVC.Controllers.Librarian
                 else
                     current.Append(ch);
             }
+
             result.Add(current.ToString());
             return result.ToArray();
         }

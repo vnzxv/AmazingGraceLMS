@@ -1,4 +1,4 @@
-﻿﻿@using AmazingGraceMVC.Models.Librarian
+﻿@using AmazingGraceMVC.Models.Librarian
 @model IEnumerable<BookViewModel>
 
 @{
@@ -85,6 +85,68 @@
         justify-content: space-between;
         align-items: center;
         margin-bottom: 20px;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    /* ── Search bar ── */
+    .search-wrapper {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .search-icon {
+        position: absolute;
+        left: 14px;
+        color: #94a3b8;
+        font-size: 0.9rem;
+        pointer-events: none;
+    }
+
+    .search-input {
+        padding: 10px 18px 10px 38px;
+        border-radius: 50px;
+        border: 2px solid #e2e8f0;
+        font-size: 0.88rem;
+        font-weight: 600;
+        outline: none;
+        width: 260px;
+        transition: border-color 0.2s, box-shadow 0.2s;
+        background: #f8fafc;
+        color: #111827;
+    }
+
+        .search-input:focus {
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
+            background: white;
+        }
+
+        .search-input::placeholder {
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+    .search-clear {
+        position: absolute;
+        right: 12px;
+        background: none;
+        border: none;
+        cursor: pointer;
+        color: #94a3b8;
+        font-size: 1rem;
+        line-height: 1;
+        padding: 0;
+        display: none;
+    }
+
+        .search-clear:hover {
+            color: #475569;
+        }
+
+    .no-results-row {
+        display: none;
     }
 
     .row-count-badge {
@@ -129,7 +191,6 @@
             text-overflow: ellipsis;
         }
 
-    /* Column widths */
     .col-num {
         width: 50px;
         text-align: center;
@@ -390,9 +451,24 @@
 
 <div class="catalog-card">
     <div class="catalog-header">
-        <h2 style="font-weight:800;">Book Catalog</h2>
-        <div class="row-count-badge">
-            Showing <span id="rowCountNum">0</span> books
+        <h2 style="font-weight:800; margin:0;">Book Catalog</h2>
+
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+
+            <div class="search-wrapper">
+                <i class="fas fa-search search-icon"></i>
+                <input type="text"
+                       id="bookSearch"
+                       class="search-input"
+                       placeholder="Search title or author…"
+                       autocomplete="off"
+                       oninput="handleSearch(this.value)" />
+                <button class="search-clear" id="searchClearBtn" onclick="clearSearch()" title="Clear search">✕</button>
+            </div>
+
+            <div class="row-count-badge">
+                Showing <span id="rowCountNum">0</span> books
+            </div>
         </div>
     </div>
 
@@ -442,21 +518,16 @@
                         <td class="col-status">
                             @if (item.AvailableCopies > 0)
                             {
-                                <span style="color:green; font-weight:700;">
-                                    Available (@item.AvailableCopies)
-                                </span>
+                                <span style="color:green; font-weight:700;">Available (@item.AvailableCopies)</span>
                             }
                             else
                             {
-                                <span style="color:red; font-weight:700;">
-                                    Not Available
-                                </span>
+                                <span style="color:red; font-weight:700;">Not Available</span>
                             }
                         </td>
                         <td class="col-actions">
                             <div class="action-cell">
-                                <a href="@Url.Action("Edit", "Inventory", new { id = item.BookID })"
-                                   class="icon-link">
+                                <a href="@Url.Action("Edit", "Inventory", new { id = item.BookID })" class="icon-link">
                                     <i class="fas fa-edit"></i>
                                 </a>
                                 <form asp-action="Delete"
@@ -477,11 +548,18 @@
                     </tr>
                 }
             }
+
+            <tr class="no-results-row" id="noResultsRow">
+                <td colspan="6" style="text-align:center; padding:30px; color:#94a3b8; font-style:italic;">
+                    No books match your search.
+                </td>
+            </tr>
         </tbody>
     </table>
 
     <div class="pagination-wrapper" id="paginationWrapper" style="display:none;"></div>
 </div>
+
 
 <div id="importBooksModal" class="modal-overlay">
     <div class="modal-card">
@@ -496,8 +574,7 @@
                 <code style="font-size:0.73rem; word-break:break-all; color:#0f172a; line-height:1.8;">
                     Title, Author, ISBN, AccessionNo, Category, PublishingHouse, CopyrightYear, DeweyDecimal, PhysicalFeature, Classification, Summary, TotalCopies, BookCoverUrl
                 </code>
-                <ul style="margin:10px 0 0; padding-left:16px; color:#475569;
-                           font-size:0.77rem; line-height:1.9;">
+                <ul style="margin:10px 0 0; padding-left:16px; color:#475569; font-size:0.77rem; line-height:1.9;">
                     <li><strong>Title, Author</strong> — required</li>
                     <li><strong>TotalCopies</strong> — required (number of copies)</li>
                     <li><strong>ISBN, AccessionNo, Category</strong> — optional but recommended</li>
@@ -520,12 +597,9 @@
                     <input type="file" name="csvFile" accept=".csv" class="param-input"
                            style="padding:10px 16px; cursor:pointer;"
                            onchange="updateFileName(this)" />
-                    <small id="fileNameDisplay"
-                           style="color:#64748b; font-size:0.78rem; margin-top:6px;"></small>
+                    <small id="fileNameDisplay" style="color:#64748b; font-size:0.78rem; margin-top:6px;"></small>
                 </div>
-                <button type="submit" class="btn-save-primary">
-                    ↑ Upload &amp; Import
-                </button>
+                <button type="submit" class="btn-save-primary">↑ Upload &amp; Import</button>
             </form>
         </div>
     </div>
@@ -537,28 +611,61 @@
 
             @if (TempData["ImportError"] != null || TempData["ImportErrors"] != null)
             {
-                        <text>
-                        setTimeout(() => {
-                            document.getElementById('importBooksModal')?.classList.add('show');
-                        }, 100);
-                        </text>
+                    <text>
+                    setTimeout(() => {
+                        document.getElementById('importBooksModal')?.classList.add('show');
+                    }, 100);
+                    </text>
             }
 
+            // ── Pagination state ──────────────────────────────────────
             const PAGE_SIZE = 10;
             let currentPage = 1;
+            let searchQuery  = '';
 
-            function getRows() {
-                return Array.from(document.querySelectorAll('.book-row'));
+            // Returns only rows that are NOT hidden by search
+            function getVisibleRows() {
+                return Array.from(document.querySelectorAll('.book-row'))
+                            .filter(r => r.dataset.searchHidden !== '1');
             }
 
+            // ── Search ────────────────────────────────────────────────
+            window.handleSearch = function(value) {
+                searchQuery  = value.trim().toLowerCase();
+                currentPage  = 1;
+
+                // Show / hide clear button
+                const clearBtn = document.getElementById('searchClearBtn');
+                if (clearBtn) clearBtn.style.display = searchQuery ? 'block' : 'none';
+
+                // Tag each row
+                document.querySelectorAll('.book-row').forEach(row => {
+                    const title  = row.querySelector('.col-title')?.textContent.trim().toLowerCase()  ?? '';
+                    const author = row.querySelector('.col-author')?.textContent.trim().toLowerCase() ?? '';
+                    row.dataset.searchHidden = (searchQuery && !title.includes(searchQuery) && !author.includes(searchQuery)) ? '1' : '0';
+                });
+
+                renderPage();
+            };
+
+            window.clearSearch = function() {
+                const input = document.getElementById('bookSearch');
+                if (input) { input.value = ''; input.focus(); }
+                window.handleSearch('');
+            };
+
+            // ── Render current page ───────────────────────────────────
             function renderPage() {
-                const rows = getRows();
-                const total = rows.length;
+                const rows       = getVisibleRows();
+                const total      = rows.length;
                 const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
                 if (currentPage > totalPages) currentPage = totalPages;
 
-                rows.forEach(r => r.style.display = 'none');
+                // Hide every book row first
+                document.querySelectorAll('.book-row').forEach(r => r.style.display = 'none');
+
+                // Show the page slice
                 const start = (currentPage - 1) * PAGE_SIZE;
                 rows.slice(start, start + PAGE_SIZE).forEach((row, idx) => {
                     row.style.display = 'table-row';
@@ -566,20 +673,23 @@
                     if (n) n.textContent = start + idx + 1;
                 });
 
+                // "No results" row
+                const noResults = document.getElementById('noResultsRow');
+                if (noResults) noResults.style.display = (total === 0) ? 'table-row' : 'none';
+
+                // Badge count
                 const badge = document.getElementById('rowCountNum');
                 if (badge) badge.textContent = total;
 
                 renderPagination(totalPages, total);
             }
 
+            // ── Pagination controls ───────────────────────────────────
             function renderPagination(totalPages, total) {
                 const wrapper = document.getElementById('paginationWrapper');
                 if (!wrapper) return;
 
-                if (total <= PAGE_SIZE) {
-                    wrapper.style.display = 'none';
-                    return;
-                }
+                if (total <= PAGE_SIZE) { wrapper.style.display = 'none'; return; }
 
                 wrapper.style.display = 'flex';
                 wrapper.innerHTML = '';
@@ -604,8 +714,7 @@
                 addBtn('‹', currentPage - 1, false, currentPage === 1);
 
                 if (totalPages <= 7) {
-                    for (let p = 1; p <= totalPages; p++)
-                        addBtn(p, p, p === currentPage, false);
+                    for (let p = 1; p <= totalPages; p++) addBtn(p, p, p === currentPage, false);
                 } else {
                     addBtn(1, 1, currentPage === 1, false);
                     if (currentPage > 3) addDots();
@@ -619,6 +728,7 @@
                 addBtn('›', currentPage + 1, false, currentPage === totalPages);
             }
 
+            // ── Modal helpers ─────────────────────────────────────────
             window.closeImportModal = function() {
                 document.getElementById('importBooksModal')?.classList.remove('show');
             };
@@ -652,6 +762,7 @@
                 if (e.target === this) this.classList.remove('show');
             });
 
+            // Initial render
             renderPage();
         });
     </script>
