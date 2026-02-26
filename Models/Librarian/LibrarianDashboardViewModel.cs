@@ -15,6 +15,12 @@ namespace AmazingGraceMVC.Models.Librarian
         // Loans
         public List<LoanInfo> Loans { get; set; } = new();
 
+        // ── Due by period ─────────────────────────────────────────────────────
+        public List<LoanInfo> DueToday { get; set; } = new();
+        public List<LoanInfo> DueThisWeek { get; set; } = new();
+        public List<LoanInfo> DueThisMonth { get; set; } = new();
+        public List<LoanInfo> DueThisYear { get; set; } = new();
+
         // Suggestions
         public List<BookSuggestions> ApprovedOrRejectedSuggestions { get; set; } = new();
 

@@ -119,6 +119,11 @@
 <div class="reports-container">
     <h1 style="color: white; font-size: 2.2rem; font-weight: 800; margin-bottom: 20px;">System Parameters</h1>
 
+    @if (TempData["AdminSuccess"] != null)
+    {
+        <div class="alert-success">@TempData["AdminSuccess"]</div>
+    }
+
     <form asp-action="SaveParameters" method="post">
         <div class="parameters-grid">
 

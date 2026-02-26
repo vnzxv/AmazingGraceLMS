@@ -3,6 +3,7 @@
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
     ViewData["Title"] = "Create Account";
+    ViewData["HideHeader"] = true;
 }
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
@@ -387,26 +388,13 @@
     }
 
     // ── Step 1 ───────────────────────────────────────────────
-    
-        async function checkStep1(input) {
-            const val = input.value.trim();
-            const errorSpan = document.querySelector('[data-valmsg-for="UserID"]')
-                           || document.getElementById('userIDError');
-
-            if (!val) {
-                document.getElementById('next1').disabled = true;
-                return;
-            }
-            const response = await fetch(`/Account/CheckUserID?userID=${encodeURIComponent(val)}`);
-            const isAvailable = await response.json();
-            if (!isAvailable) {
-                errorSpan.textContent = "This ID number is already registered.";
-                document.getElementById('next1').disabled = true;
-            } else {
-                errorSpan.textContent = "";
-                document.getElementById('next1').disabled = false;
-            }
-        }
+    function checkStep1(input) {
+        const btn = document.getElementById("next1");
+        if (!btn) return;
+        const ok = input && input.value && input.value.trim().length > 0;
+        btn.classList.toggle("ready", ok);
+        btn.disabled = !ok;
+    }
 
     // ── Step 2 Validation ────────────────────────────────────
     function validateStep2() {

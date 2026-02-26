@@ -185,21 +185,36 @@ namespace AmazingGraceMVC.Controllers
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return Unauthorized();
 
-            var recommendedBooks = await _recommender.RecommendAsync(user, topN: 8, category: category);
+            // ── Fetch all available categories from DB (non-null, distinct, sorted) ──
+            var categories = await _context.Books
+                .Where(b => b.Category != null && b.AvailableCopies > 0)
+                .Select(b => b.Category)
+                .Distinct()
+                .OrderBy(c => c)
+                .ToListAsync();
 
+            // ── Get all books in category (no topN cap so grid shows everything) ──
+            var recommendedBooks = await _recommender.RecommendAsync(user, topN: 999, category: category);
+
+            // Fallback: if selected category returns nothing, show all
             if (!recommendedBooks.Any() && !string.IsNullOrWhiteSpace(category))
-                recommendedBooks = await _recommender.RecommendAsync(user, topN: 8);
+                recommendedBooks = await _recommender.RecommendAsync(user, topN: 999);
 
             var viewModel = new RecommendationViewModel
             {
                 StudentName = $"{user.FirstName} {user.LastName}",
                 RecommendedBooks = recommendedBooks,
-                SelectedCategory = category
+                SelectedCategory = category,
+                Categories = categories
             };
 
             ViewData["UserName"] = user.FirstName;
             ViewData["UserRole"] = "Student";
             ViewData["ActivePage"] = "Recommended";
+
+            // In Recommended() action:
+            var allBooks = await _context.Books.OrderBy(b => b.Title).ToListAsync();
+            ViewData["AllBooks"] = allBooks;
             return View(viewModel);
         }
 
@@ -220,17 +235,28 @@ namespace AmazingGraceMVC.Controllers
                     .ToListAsync();
             }
 
+            var categories = await _context.Books
+                .Where(b => b.Category != null && b.AvailableCopies > 0)
+                .Select(b => b.Category)
+                .Distinct()
+                .OrderBy(c => c)
+                .ToListAsync();
+
             var viewModel = new RecommendationViewModel
             {
                 StudentName = $"{user.FirstName} {user.LastName}",
                 RecommendedBooks = books,
-                SelectedCategory = null
+                SelectedCategory = null,
+                Categories = categories
             };
 
             ViewData["UserName"] = user.FirstName;
             ViewData["UserRole"] = "Student";
             ViewData["ActivePage"] = "Recommended";
             ViewData["SearchQuery"] = query;
+
+            // In Search() action:
+            ViewData["AllBooks"] = await _context.Books.OrderBy(b => b.Title).ToListAsync();
             return View("Recommended", viewModel);
         }
 
@@ -254,12 +280,21 @@ namespace AmazingGraceMVC.Controllers
             var book = await _context.Books.FindAsync(id);
             if (book == null) return NotFound();
 
-            // ── Read loan duration from system parameters ─────────────────────
+            // Check limit before showing the form
             var systemParams = await _context.SystemParameters.FirstOrDefaultAsync();
-            ViewData["LoanDurationDays"] = systemParams?.MaxLoanDuration ?? 7;
+            int loanLimit = systemParams?.LoanLimit ?? 3;
+            int loanDurationDays = systemParams?.MaxLoanDuration ?? 7;
 
-            ViewData["UserName"] = user.FirstName;
-            ViewData["UserRole"] = "Student";
+            int activeLoanCount = await _context.Loans
+                .CountAsync(l => l.UserId == user.Id && l.Status == "Borrowed");
+
+            if (activeLoanCount >= loanLimit)
+            {
+                TempData["StudentError"] = $"You have reached the maximum borrow limit of {loanLimit} book(s). Please return a book before borrowing another.";
+                return RedirectToAction("MyBooks");
+            }
+
+            ViewData["LoanDurationDays"] = loanDurationDays;
             ViewData["ActivePage"] = "Recommended";
             return View(book);
         }
@@ -283,32 +318,40 @@ namespace AmazingGraceMVC.Controllers
                 return RedirectToAction("MyBooks");
             }
 
-            // ── Parse pickup date ─────────────────────────────────────────────
+            // Parse pickup date
             if (!DateTime.TryParse(PickupDate, out var pickupDate))
             {
                 TempData["StudentError"] = "Invalid pickup date.";
                 return RedirectToAction("Borrow", new { id = BookId });
             }
 
-            // ── Read loan duration from system parameters ─────────────────────
+            // Read system parameters ONCE
             var systemParams = await _context.SystemParameters.FirstOrDefaultAsync();
+            int loanLimit = systemParams?.LoanLimit ?? 3;
             int loanDurationDays = systemParams?.MaxLoanDuration ?? 7;
 
-            // ── Due date = pickup date + loan duration ────────────────────────
+            // Check borrow limit
+            int activeLoanCount = await _context.Loans
+                .CountAsync(l => l.UserId == user.Id && l.Status == "Borrowed");
+            if (activeLoanCount >= loanLimit)
+            {
+                TempData["StudentError"] = $"You have reached the maximum borrow limit of {loanLimit} book(s). Please return a book before borrowing another.";
+                return RedirectToAction("MyBooks");
+            }
+
+            // Due date = pickup date + loan duration
             var dueDate = pickupDate.AddDays(loanDurationDays);
 
-            // ── Combine pickup date + time into BorrowedAt ────────────────────
+            // Combine pickup date + time into BorrowedAt
             DateTime borrowedAt = pickupDate.Date;
             if (!string.IsNullOrWhiteSpace(PickupTime) && TimeSpan.TryParse(PickupTime, out var pickupTime))
-            {
                 borrowedAt = pickupDate.Date + pickupTime;
-            }
 
             var loan = new Loan
             {
                 BookId = book.BookId,
                 UserId = user.Id,
-                BorrowedAt = borrowedAt,   // stores the student's chosen pickup date+time
+                BorrowedAt = borrowedAt,
                 DueAt = dueDate,
                 Status = "Pending",
                 RequestDate = DateTime.UtcNow
@@ -317,7 +360,6 @@ namespace AmazingGraceMVC.Controllers
             _context.Loans.Add(loan);
             await _context.SaveChangesAsync();
 
-            // Tell the bandit this student requested this book (+1 reward)
             await _recommender.UpdateScoreAsync(user.Id, BookId, liked: true);
 
             TempData["StudentSuccess"] = $"You successfully requested '{book.Title}'! " +

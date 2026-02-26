@@ -124,6 +124,28 @@
         .back-arrow:hover {
             transform: translateX(-5px);
         }
+
+    .alert-error {
+        background: #fdecea;
+        color: #b71c1c;
+        padding: 14px 20px;
+        border-radius: 16px;
+        margin-bottom: 20px;
+        font-weight: 700;
+        border: 1px solid #f87171;
+        font-size: 0.95rem;
+    }
+
+    .alert-success {
+        background: #e6f9ed;
+        color: #1b5e20;
+        padding: 14px 20px;
+        border-radius: 16px;
+        margin-bottom: 20px;
+        font-weight: 700;
+        border: 1px solid #86efac;
+        font-size: 0.95rem;
+    }
 </style>
 
 <div class="category-nav">
@@ -132,6 +154,20 @@
     <a href="#" class="category-pill">🖋️ Fiction</a>
     <a href="#" class="category-pill">🎨 Arts and Music</a>
 </div>
+
+@* Notifications *@
+@if (TempData["StudentError"] != null)
+{
+    <div class="alert-error">⚠️ @TempData["StudentError"]</div>
+}
+@if (TempData["StudentSuccess"] != null)
+{
+    <div class="alert-success">✅ @TempData["StudentSuccess"]</div>
+}
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert-error">⚠️ @TempData["ErrorMessage"]</div>
+}
 
 <div class="borrow-card">
     <div class="card-header-text">Book Borrowing Summary</div>

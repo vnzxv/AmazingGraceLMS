@@ -29,12 +29,26 @@ namespace AmazingGraceMVC.Controllers
             _roleManager = roleManager;
             _logger = logger;
         }
+
+        // ── Helper: sets ViewData every Admin page needs ───────────────────────
+        private async Task SetAdminViewDataAsync(string activePage)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            ViewData["UserName"] = user?.FirstName ?? "Admin";
+            ViewData["UserRole"] = "Admin";
+            ViewData["ActivePage"] = activePage;
+        }
+
+        // ── Index ─────────────────────────────────────────────────────────────
         public async Task<IActionResult> Index()
         {
+            await SetAdminViewDataAsync("Home");
+
             var totalStudents = await _context.Users.CountAsync(u => u.UserType == "Student");
             var totalLibrarians = await _context.Users.CountAsync(u => u.UserType == "Librarian");
             var totalAdmins = await _context.Users.CountAsync(u => u.UserType == "Admin");
             var totalBooks = _context.Books == null ? 0 : await _context.Books.CountAsync();
+
             var genreGroup = await _context.Books
                 .GroupBy(b => b.Category)
                 .Select(g => new { Genre = g.Key, Count = g.Count() })
@@ -69,7 +83,7 @@ namespace AmazingGraceMVC.Controllers
             var activeLoans = await _context.Loans.CountAsync(l => l.ReturnedAt == null);
             var overdueLoans = await _context.Loans.CountAsync(l =>
                 l.ReturnedAt == null && l.DueAt != null && l.DueAt < today);
-            
+
             var pendingSuggestions = await _context.BookSuggestions
                 .Include(s => s.User)
                 .Where(s => s.Status == SuggestionStatus.Pending)
@@ -92,25 +106,21 @@ namespace AmazingGraceMVC.Controllers
                 PendingSuggestions = pendingSuggestions
             };
 
-            ViewData["UserName"] = "Admin";
-            ViewData["UserRole"] = "Admin";
-            ViewData["ActivePage"] = "Home";
-
             return View(model);
         }
-        
+
+        // ── Approve / Reject Suggestions ──────────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ApproveSuggestion(int id)
         {
             var suggestion = await _context.BookSuggestions.FindAsync(id);
             if (suggestion != null && suggestion.Status == SuggestionStatus.Pending)
-        {
-            suggestion.Status = SuggestionStatus.Approved;
-            await _context.SaveChangesAsync();
-        }
-
-        return RedirectToAction("Index");
+            {
+                suggestion.Status = SuggestionStatus.Approved;
+                await _context.SaveChangesAsync();
+            }
+            return RedirectToAction("Index");
         }
 
         [HttpPost]
@@ -120,14 +130,18 @@ namespace AmazingGraceMVC.Controllers
             var suggestion = await _context.BookSuggestions.FindAsync(id);
             if (suggestion != null && suggestion.Status == SuggestionStatus.Pending)
             {
-            suggestion.Status = SuggestionStatus.Rejected;
-            await _context.SaveChangesAsync();
+                suggestion.Status = SuggestionStatus.Rejected;
+                await _context.SaveChangesAsync();
             }
-        return RedirectToAction("Index");
+            return RedirectToAction("Index");
         }
+
+        // ── Book Suggestions ──────────────────────────────────────────────────
         [HttpGet]
         public async Task<IActionResult> BookSuggestions()
         {
+            await SetAdminViewDataAsync("Home");
+
             var pendingSuggestions = await _context.BookSuggestions
                 .Include(s => s.User)
                 .Where(s => s.Status == SuggestionStatus.Pending)
@@ -137,8 +151,11 @@ namespace AmazingGraceMVC.Controllers
             return View(pendingSuggestions);
         }
 
+        // ── Manage Users ──────────────────────────────────────────────────────
         public async Task<IActionResult> ManageUsers()
         {
+            await SetAdminViewDataAsync("Accounts");
+
             var users = await _userManager.Users.ToListAsync();
             var accounts = new List<UserAccountModel>();
             var today = DateTime.Today;
@@ -161,29 +178,25 @@ namespace AmazingGraceMVC.Controllers
                     FirstName = user.FirstName,
                     MiddleName = user.MiddleName,
                     LastName = user.LastName,
-                    Email = user.Email ?? "-",        
+                    Email = user.Email ?? "-",
                     Role = role,
                     UserType = role == "Student" ? "Student" : "Staff",
                     Status = "Active",
-                    GradeLevel = user.GradeLevel ?? "-",  
-                    Section = user.Section ?? "-",  
+                    GradeLevel = user.GradeLevel ?? "-",
+                    Section = user.Section ?? "-",
                     Birthday = user.Birthday ?? DateTime.MinValue,
-                    Age = age                    
+                    Age = age
                 });
             }
-
-            ViewData["ActivePage"] = "Accounts";
-            ViewData["UserRole"] = "Admin";
 
             return View(new ManageAccountsViewModel { Accounts = accounts });
         }
 
-        // adds userr
+        // ── Add User ──────────────────────────────────────────────────────────
         [HttpGet]
         public IActionResult AddUser()
-        {
-            return View(new AdminCreateUserViewModel { Role = "Student" });
-        }
+            => View(new AdminCreateUserViewModel { Role = "Student" });
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> AddUser(AdminCreateUserViewModel vm)
@@ -201,7 +214,6 @@ namespace AmazingGraceMVC.Controllers
                 return RedirectToAction(nameof(ManageUsers));
             }
 
-            // Check duplicate UserID
             var existingUserID = await _userManager.Users.AnyAsync(u => u.UserID == vm.UserID);
             if (existingUserID)
             {
@@ -209,7 +221,6 @@ namespace AmazingGraceMVC.Controllers
                 return RedirectToAction(nameof(ManageUsers));
             }
 
-            // Check duplicate Email
             var existingEmail = await _userManager.FindByEmailAsync(vm.Email);
             if (existingEmail != null)
             {
@@ -263,8 +274,7 @@ namespace AmazingGraceMVC.Controllers
             return RedirectToAction(nameof(ManageUsers));
         }
 
-        // Deelete
- 
+        // ── Delete User ───────────────────────────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteUser(string userId)
@@ -296,9 +306,11 @@ namespace AmazingGraceMVC.Controllers
             return RedirectToAction(nameof(ManageUsers));
         }
 
-        // Ito un sa reports ng students based on their grade level and section
+        // ── Reports ───────────────────────────────────────────────────────────
         public async Task<IActionResult> Reports()
         {
+            await SetAdminViewDataAsync("Reports");
+
             var model = new ReportsViewModel();
 
             var mostBorrowed = await _context.Loans
@@ -356,41 +368,37 @@ namespace AmazingGraceMVC.Controllers
             model.DailyLabels = sampled.Select(x => x.Date.ToString("MMM d")).ToList();
             model.DailyLoans = sampled.Select(x => x.Count).ToList();
 
-            ViewData["ActivePage"] = "Reports";
-            ViewData["UserRole"] = "Admin";
-
             return View(model);
         }
 
-        // SETTINGS 
+        // ── System Parameters ─────────────────────────────────────────────────
         public async Task<IActionResult> SystemParameters()
         {
-            ViewData["ActivePage"] = "Settings";
-            ViewData["UserRole"] = "Admin";
+            await SetAdminViewDataAsync("Settings");
 
             var entity = await _context.SystemParameters.FirstOrDefaultAsync();
 
             var model = new SystemParametersViewModel
             {
-                MaxLoanDuration = entity?.MaxLoanDuration ?? 7,      
-                LoanLimit = entity?.LoanLimit ?? 3,          
-                MaxRenewals = entity?.MaxRenewals ?? 2,        
-                RenewalDuration = entity?.RenewalDuration ?? 7,    
-                FinePerDay = entity?.FinePerDay ?? 10m,       
-                GracePeriodDays = entity?.GracePeriodDays ?? 3,    
-                LostBookFee = entity?.LostBookFee ?? 200m       
+                MaxLoanDuration = entity?.MaxLoanDuration ?? 7,
+                LoanLimit = entity?.LoanLimit ?? 3,
+                MaxRenewals = entity?.MaxRenewals ?? 2,
+                RenewalDuration = entity?.RenewalDuration ?? 7,
+                FinePerDay = entity?.FinePerDay ?? 10m,
+                GracePeriodDays = entity?.GracePeriodDays ?? 3,
+                LostBookFee = entity?.LostBookFee ?? 200m
             };
 
             return View(model);
         }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SaveParameters(SystemParametersViewModel model)
         {
             if (!ModelState.IsValid)
             {
-                ViewData["ActivePage"] = "Settings";
-                ViewData["UserRole"] = "Admin";
+                await SetAdminViewDataAsync("Settings");
                 return View("SystemParameters", model);
             }
 
@@ -412,10 +420,11 @@ namespace AmazingGraceMVC.Controllers
 
             await _context.SaveChangesAsync();
 
-            TempData["SuccessMessage"] = "System parameters updated successfully.";
+            TempData["AdminSuccess"] = "System parameters updated successfully.";
             return RedirectToAction(nameof(SystemParameters));
         }
 
+        // ── Import Users ──────────────────────────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ImportUsers(IFormFile csvFile)
@@ -435,7 +444,7 @@ namespace AmazingGraceMVC.Controllers
             var created = 0;
             var skipped = new List<string>();
             var errors = new List<string>();
-            var rowNum = 1; 
+            var rowNum = 1;
 
             using var reader = new System.IO.StreamReader(csvFile.OpenReadStream());
 
@@ -460,7 +469,7 @@ namespace AmazingGraceMVC.Controllers
             if (missingCols.Any())
             {
                 TempData["ImportError"] = $"CSV is missing columns: {string.Join(", ", missingCols)}. " +
-                                    "Download the template for the correct format.";
+                                          "Download the template for the correct format.";
                 return RedirectToAction(nameof(ManageUsers));
             }
 
@@ -489,63 +498,23 @@ namespace AmazingGraceMVC.Controllers
                 var section = GetCol(cols, "section");
                 var birthdayStr = GetCol(cols, "birthday");
 
-                if (string.IsNullOrWhiteSpace(userID))
-                {
-                    errors.Add($"Row {rowNum}: UserID is required.");
-                    continue;
-                }
-                if (string.IsNullOrWhiteSpace(email))
-                {
-                    errors.Add($"Row {rowNum} (ID: {userID}): Email is required.");
-                    continue;
-                }
-                if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName))
-                {
-                    errors.Add($"Row {rowNum} (ID: {userID}): First and Last name are required.");
-                    continue;
-                }
-                if (string.IsNullOrWhiteSpace(password) || password.Length < 6)
-                {
-                    errors.Add($"Row {rowNum} (ID: {userID}): Password must be at least 6 characters.");
-                    continue;
-                }
-                if (string.IsNullOrWhiteSpace(role))
-                {
-                    errors.Add($"Row {rowNum} (ID: {userID}): Role is required.");
-                    continue;
-                }
+                if (string.IsNullOrWhiteSpace(userID)) { errors.Add($"Row {rowNum}: UserID is required."); continue; }
+                if (string.IsNullOrWhiteSpace(email)) { errors.Add($"Row {rowNum} (ID: {userID}): Email is required."); continue; }
+                if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName)) { errors.Add($"Row {rowNum} (ID: {userID}): First and Last name are required."); continue; }
+                if (string.IsNullOrWhiteSpace(password) || password.Length < 6) { errors.Add($"Row {rowNum} (ID: {userID}): Password must be at least 6 characters."); continue; }
+                if (string.IsNullOrWhiteSpace(role)) { errors.Add($"Row {rowNum} (ID: {userID}): Role is required."); continue; }
                 if (role == "Student")
                 {
-                    if (string.IsNullOrWhiteSpace(gradeLevel))
-                    {
-                        errors.Add($"Row {rowNum} (ID: {userID}): Grade Level is required for students.");
-                        continue;
-                    }
-                    if (string.IsNullOrWhiteSpace(section))
-                    {
-                        errors.Add($"Row {rowNum} (ID: {userID}): Section is required for students.");
-                        continue;
-                    }
+                    if (string.IsNullOrWhiteSpace(gradeLevel)) { errors.Add($"Row {rowNum} (ID: {userID}): Grade Level is required for students."); continue; }
+                    if (string.IsNullOrWhiteSpace(section)) { errors.Add($"Row {rowNum} (ID: {userID}): Section is required for students."); continue; }
                 }
-                if (string.IsNullOrWhiteSpace(birthdayStr))
-                {
-                    errors.Add($"Row {rowNum} (ID: {userID}): Birthday is required.");
-                    continue;
-                }
+                if (string.IsNullOrWhiteSpace(birthdayStr)) { errors.Add($"Row {rowNum} (ID: {userID}): Birthday is required."); continue; }
 
                 var existingByEmail = await _userManager.FindByEmailAsync(email);
-                if (existingByEmail != null)
-                {
-                    skipped.Add($"{email} (email already exists)");
-                    continue;
-                }
-                var existingByUserID = await _userManager.Users
-                    .FirstOrDefaultAsync(u => u.UserID == userID);
-                if (existingByUserID != null)
-                {
-                    skipped.Add($"{userID} (UserID already exists)");
-                    continue;
-                }
+                if (existingByEmail != null) { skipped.Add($"{email} (email already exists)"); continue; }
+
+                var existingByUserID = await _userManager.Users.FirstOrDefaultAsync(u => u.UserID == userID);
+                if (existingByUserID != null) { skipped.Add($"{userID} (UserID already exists)"); continue; }
 
                 DateTime? birthday = null;
                 if (!string.IsNullOrWhiteSpace(birthdayStr))
@@ -553,12 +522,10 @@ namespace AmazingGraceMVC.Controllers
                     if (DateTime.TryParseExact(
                             birthdayStr,
                             new[] { "yyyy-MM-dd", "MM/dd/yyyy", "M/d/yyyy", "dd/MM/yyyy" },
-                            System.Globalization.CultureInfo.InvariantCulture,
-                            System.Globalization.DateTimeStyles.None,
+                            CultureInfo.InvariantCulture,
+                            DateTimeStyles.None,
                             out var parsedDate))
-                    {
                         birthday = parsedDate;
-                    }
                 }
 
                 if (!await _roleManager.RoleExistsAsync(role))
@@ -587,25 +554,23 @@ namespace AmazingGraceMVC.Controllers
                 }
                 else
                 {
-                    var errs = string.Join(", ", result.Errors.Select(e => e.Description));
-                    errors.Add($"Row {rowNum} (ID: {userID}, {email}): {errs}");
+                    errors.Add($"Row {rowNum} (ID: {userID}, {email}): " +
+                               string.Join(", ", result.Errors.Select(e => e.Description)));
                 }
             }
 
-            // suuuuuuumarry
             var parts = new List<string> { $"{created} user{(created != 1 ? "s" : "")} created" };
             if (skipped.Any()) parts.Add($"{skipped.Count} skipped (duplicate)");
             if (errors.Any()) parts.Add($"{errors.Count} failed");
 
             TempData["Success"] = string.Join(" · ", parts) + ".";
-
             if (errors.Any())
                 TempData["ImportErrors"] = string.Join(" | ", errors.Take(10));
 
             return RedirectToAction(nameof(ManageUsers));
         }
 
-        // csv yeeeee
+        // ── CSV helper ────────────────────────────────────────────────────────
         private static string[] SplitCsvLine(string line)
         {
             var result = new List<string>();

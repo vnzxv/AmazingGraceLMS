@@ -5,8 +5,6 @@
     Layout = "~/Views/Shared/Librarian/_LibrarianLayout.cshtml";
     ViewData["Title"] = "Home";
     ViewData["ActivePage"] = "Home";
-    ViewData["UserName"] = "Sabrina"; // Or dynamically fetch from _userManager
-    ViewData["UserRole"] = "Librarian";
 }
 
 <style>
@@ -38,12 +36,15 @@
         color: #4b5563;
         cursor: pointer;
         font-size: 1.2rem;
+        background: none;
+        border: none;
+        padding: 0;
+        position: relative;
     }
 
         .tab-link.active {
             font-weight: 800;
             color: #111827;
-            position: relative;
         }
 
     .active-indicator {
@@ -70,9 +71,68 @@
         color: #16a34a;
         font-weight: 700;
     }
+
+    /* Due list inside the stats panel */
+    .due-list {
+        margin-top: 30px;
+        text-align: left;
+        max-height: 320px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #94a3b8 transparent;
+    }
+
+        .due-list::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        .due-list::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 10px;
+        }
+
+    .due-item {
+        background: rgba(255,255,255,0.5);
+        border-radius: 14px;
+        padding: 10px 16px;
+        margin-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .due-item-name {
+        font-weight: 800;
+        color: #111827;
+        font-size: 0.95rem;
+    }
+
+    .due-item-book {
+        font-weight: 600;
+        color: #6c5ce7;
+        font-size: 0.85rem;
+    }
+
+    .due-item-date {
+        font-weight: 700;
+        color: #475569;
+        font-size: 0.82rem;
+        white-space: nowrap;
+    }
+
+    .empty-due {
+        padding: 40px 0;
+        color: #64748b;
+        font-weight: 700;
+        font-size: 1rem;
+        text-align: center;
+    }
 </style>
 
 <div class="dashboard-container">
+
+    @* ── Updates / Suggestions card ── *@
     <div class="white-card">
         <h2 style="font-size: 1.8rem; font-weight: 800; color: #1f2937;">Updates</h2>
         <div class="table-responsive" style="margin-top: 15px;">
@@ -123,16 +183,150 @@
         </div>
     </div>
 
+    @* ── Due stats card ── *@
     <div class="due-stats-container">
-        <div style="display: flex; justify-content: center; gap: 50px; border-bottom: 2px solid rgba(0,0,0,0.05); margin-bottom: 40px; padding-bottom: 15px; width: 90%; margin-left: auto; margin-right: auto;">
-            <span class="tab-link active"> Today <div class="active-indicator"></div> </span>
-            <span class="tab-link">Week</span>
-            <span class="tab-link">Month</span>
-            <span class="tab-link">Year</span>
+
+        @* Tab buttons *@
+        <div style="display: flex; justify-content: center; gap: 50px;
+                    border-bottom: 2px solid rgba(0,0,0,0.05);
+                    margin-bottom: 40px; padding-bottom: 15px;
+                    width: 90%; margin-left: auto; margin-right: auto;">
+            <button class="tab-link active" onclick="switchTab('today', this)">
+                Today <div class="active-indicator" id="ind-today"></div>
+            </button>
+            <button class="tab-link" onclick="switchTab('week', this)">
+                Week <div class="active-indicator" style="display:none;" id="ind-week"></div>
+            </button>
+            <button class="tab-link" onclick="switchTab('month', this)">
+                Month <div class="active-indicator" style="display:none;" id="ind-month"></div>
+            </button>
+            <button class="tab-link" onclick="switchTab('year', this)">
+                Year <div class="active-indicator" style="display:none;" id="ind-year"></div>
+            </button>
         </div>
-        <div style="display: flex; align-items: center; justify-content: center; gap: 30px; padding-top: 60px;">
-            <span style="font-size: 8rem; font-weight: 800; color: #111827; line-height: 1;">3</span>
-            <span style="font-size: 1.8rem; font-weight: 700; color: #111827; text-align: left; width: 150px;">students are due</span>
+
+        @* Count display *@
+        <div style="display: flex; align-items: center; justify-content: center; gap: 30px;">
+            <span id="due-count" style="font-size: 8rem; font-weight: 800; color: #111827; line-height: 1;">
+                @Model.DueToday.Count
+            </span>
+            <span style="font-size: 1.8rem; font-weight: 700; color: #111827; text-align: left; width: 150px;">
+                students are due
+            </span>
         </div>
+
+        @* Due lists — one per tab, only today shown initially *@
+        <div id="list-today" class="due-list">
+            @if (Model.DueToday.Any())
+            {
+                foreach (var loan in Model.DueToday)
+                {
+                    <div class="due-item">
+                        <div>
+                            <div class="due-item-name">@loan.BorrowerName</div>
+                            <div class="due-item-book">@loan.BookTitle</div>
+                        </div>
+                        <div class="due-item-date">@loan.DueDate.ToString("MMM dd")</div>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="empty-due">✅ No students due today.</div>
+            }
+        </div>
+
+        <div id="list-week" class="due-list" style="display:none;">
+            @if (Model.DueThisWeek.Any())
+            {
+                foreach (var loan in Model.DueThisWeek)
+                {
+                    <div class="due-item">
+                        <div>
+                            <div class="due-item-name">@loan.BorrowerName</div>
+                            <div class="due-item-book">@loan.BookTitle</div>
+                        </div>
+                        <div class="due-item-date">@loan.DueDate.ToString("MMM dd")</div>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="empty-due">✅ No students due this week.</div>
+            }
+        </div>
+
+        <div id="list-month" class="due-list" style="display:none;">
+            @if (Model.DueThisMonth.Any())
+            {
+                foreach (var loan in Model.DueThisMonth)
+                {
+                    <div class="due-item">
+                        <div>
+                            <div class="due-item-name">@loan.BorrowerName</div>
+                            <div class="due-item-book">@loan.BookTitle</div>
+                        </div>
+                        <div class="due-item-date">@loan.DueDate.ToString("MMM dd")</div>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="empty-due">✅ No students due this month.</div>
+            }
+        </div>
+
+        <div id="list-year" class="due-list" style="display:none;">
+            @if (Model.DueThisYear.Any())
+            {
+                foreach (var loan in Model.DueThisYear)
+                {
+                    <div class="due-item">
+                        <div>
+                            <div class="due-item-name">@loan.BorrowerName</div>
+                            <div class="due-item-book">@loan.BookTitle</div>
+                        </div>
+                        <div class="due-item-date">@loan.DueDate.ToString("MMM dd, yyyy")</div>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="empty-due">✅ No students due this year.</div>
+            }
+        </div>
+
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        const counts = {
+            today: @Model.DueToday.Count,
+            week:  @Model.DueThisWeek.Count,
+            month: @Model.DueThisMonth.Count,
+            year:  @Model.DueThisYear.Count
+        };
+
+        function switchTab(period, btn) {
+            // Update tab button styles
+            document.querySelectorAll('.tab-link').forEach(b => {
+                b.classList.remove('active');
+            });
+            btn.classList.add('active');
+
+            // Show/hide indicators
+            ['today','week','month','year'].forEach(p => {
+                document.getElementById('ind-' + p).style.display = p === period ? 'block' : 'none';
+            });
+
+            // Update count
+            document.getElementById('due-count').textContent = counts[period];
+
+            // Show/hide lists
+            ['today','week','month','year'].forEach(p => {
+                document.getElementById('list-' + p).style.display = p === period ? 'block' : 'none';
+            });
+        }
+    </script>
+}

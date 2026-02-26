@@ -101,7 +101,7 @@ namespace AmazingGraceMVC.Controllers.Librarian
             _context.Books.Add(book);
             await _context.SaveChangesAsync();
 
-            TempData["SuccessMessage"] = "Book added successfully.";
+            TempData["InventorySuccess"] = "Book added successfully.";
             return RedirectToAction(nameof(ViewInventory));
         }
 
@@ -196,7 +196,7 @@ namespace AmazingGraceMVC.Controllers.Librarian
 
             await _context.SaveChangesAsync();
 
-            TempData["SuccessMessage"] = "Updated successfully!";
+            TempData["InventorySuccess"] = "Updated successfully!";
             return RedirectToAction("Edit", new { id = model.BookID });
         }
 
@@ -401,7 +401,7 @@ namespace AmazingGraceMVC.Controllers.Librarian
             if (skipped.Any()) parts.Add($"{skipped.Count} skipped (duplicate)");
             if (errors.Any()) parts.Add($"{errors.Count} failed");
 
-            TempData["SuccessMessage"] = string.Join(" · ", parts) + ".";
+            TempData["InventorySuccess"] = string.Join(" · ", parts) + ".";
 
             if (errors.Any())
                 TempData["ImportErrors"] = string.Join(" | ", errors.Take(10));

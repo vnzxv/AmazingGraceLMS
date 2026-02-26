@@ -3,16 +3,13 @@
 @{
     Layout = "~/Views/Shared/Librarian/_LibrarianLayout.cshtml";
     ViewData["ActivePage"] = "Inventory";
-
-    var availabilityText = Model.AvailableCopies > 0
-        ? $"Available ({Model.AvailableCopies})"
-        : "Not Available";
+    ViewData["InventoryTab"] = "View";
 }
 
 <style>
     .alert-success {
-        background: #dcfce7; /* light green */
-        color: #166534; /* dark green text */
+        background: #dcfce7;
+        color: #166534;
         padding: 12px 18px;
         border-radius: 10px;
         font-weight: 800;
@@ -56,6 +53,10 @@
         gap: 10px;
         box-shadow: 0 4px 6px rgba(0,0,0,0.05);
     }
+
+        .action-btn.active {
+            border: 2px solid #5c6bc0;
+        }
 
     .white-card {
         background: white;
@@ -155,9 +156,21 @@
         }
 </style>
 
+@{
+    var availabilityText = Model.AvailableCopies > 0
+        ? $"Available ({Model.AvailableCopies})"
+        : "Not Available";
+}
+
 <div class="inventory-actions">
-    <a href="@Url.Action("ViewInventory", "Inventory")" class="action-btn">🔗 View</a>
-    <a href="@Url.Action("AddInventory", "Inventory")" class="action-btn">⊕ Add</a>
+    <a href="@Url.Action("ViewInventory", "Inventory")"
+       class="action-btn @(ViewData["InventoryTab"]?.ToString() == "View" ? "active" : "")">
+        🔗 View
+    </a>
+    <a href="@Url.Action("AddInventory", "Inventory")"
+       class="action-btn @(ViewData["InventoryTab"]?.ToString() == "Add" ? "active" : "")">
+        ⊕ Add
+    </a>
 </div>
 
 <div class="white-card">
@@ -166,13 +179,11 @@
         <input type="hidden" asp-for="BookID" />
         <input type="hidden" asp-for="BookCoverUrl" />
 
-
-        @if (TempData["SuccessMessage"] != null)
+        @if (TempData["InventorySuccess"] != null)
         {
             <div id="successAlert" class="alert-success">
-                @TempData["SuccessMessage"]
+                @TempData["InventorySuccess"]
             </div>
-
             <script>
                 setTimeout(function () {
                     const el = document.getElementById('successAlert');
@@ -183,7 +194,6 @@
                 }, 3000);
             </script>
         }
-
 
         <div asp-validation-summary="All" class="validation-summary"></div>
 

@@ -1,4 +1,4 @@
-﻿﻿@* Views/Shared/_GlobalHeader.cshtml *@
+﻿@* Views/Shared/_GlobalHeader.cshtml *@
 
 <style>
     .brand-bar {
@@ -48,13 +48,13 @@
 
     .nav-pills {
         display: flex;
-        gap: 15px; 
+        gap: 15px;
         align-items: center;
     }
 
     .nav-pill {
         background: rgba(255, 255, 255, 0.4);
-        padding: 12px 30px; 
+        padding: 12px 30px;
         border-radius: 50px;
         text-decoration: none;
         font-weight: 700;
@@ -63,11 +63,11 @@
         white-space: nowrap;
         display: inline-block;
         text-align: center;
-        min-width: 100px; 
+        min-width: 100px;
     }
 
         .nav-pill.active {
-            background: #5c6bc0 !important; 
+            background: #5c6bc0 !important;
             color: #fbbf24 !important;
             box-shadow: 0 4px 10px rgba(0,0,0,0.1);
         }
@@ -77,25 +77,6 @@
         align-items: center;
         gap: 15px;
     }
-
-    .search-pill {
-        background: white;
-        border-radius: 50px;
-        padding: 8px 15px;
-        display: flex;
-        align-items: center;
-        width: 200px;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
-    }
-
-        .search-pill input {
-            border: none;
-            outline: none;
-            width: 100%;
-            margin-left: 8px;
-            font-size: 1rem;
-            color: #6b7280;
-        }
 
     .greeting-section {
         flex: 1;
@@ -132,42 +113,43 @@
         <h1 class="user-greeting">Hello, @(ViewData["UserName"] ?? "Member")</h1>
     </div>
 
-    @* role based nav *@
+    @* Role based nav *@
     <div class="nav-section">
         <nav class="nav-pills">
             @if (ViewData["UserRole"]?.ToString() == "Admin")
             {
-                <a href="@Url.Action("Index", "Admin")" class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Home" ? "active" : "")">Home</a>
-                <a href="@Url.Action("ManageUsers", "Admin")" class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Users" ? "active" : "")">Users</a>
-                <a href="@Url.Action("SystemParameters", "Admin")" class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Settings" ? "active" : "")">Settings</a>
-                <a href="@Url.Action("Reports", "Admin")" class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Reports" ? "active" : "")">Reports</a>
+                <a href="@Url.Action("Index", "Admin")"
+                   class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Home" ? "active" : "")">Home</a>
+                <a href="@Url.Action("ManageUsers", "Admin")"
+                   class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Users" ? "active" : "")">Users</a>
+                <a href="@Url.Action("SystemParameters", "Admin")"
+                   class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Settings" ? "active" : "")">Settings</a>
+                <a href="@Url.Action("Reports", "Admin")"
+                   class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Reports" ? "active" : "")">Reports</a>
             }
             else if (ViewData["UserRole"]?.ToString() == "Librarian")
             {
-                <a href="@Url.Action("Index", "Librarian")" class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Home" ? "active" : "")">Home</a>
-                <a href="@Url.Action("ViewInventory", "Librarian")" class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Inventory" ? "active" : "")">Inventory</a>
-                <a href="@Url.Action("Transactions", "Librarian")" class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Transactions" ? "active" : "")">Transactions</a>
+                <a href="@Url.Action("Index", "Librarian")"
+                   class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Home" ? "active" : "")">Home</a>
+                <a href="@Url.Action("ViewInventory", "Librarian")"
+                   class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Inventory" ? "active" : "")">Inventory</a>
+                <a href="@Url.Action("Transactions", "Librarian")"
+                   class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Transactions" ? "active" : "")">Transactions</a>
             }
             else if (ViewData["UserRole"]?.ToString() == "Student")
             {
                 <a href="@Url.Action("Index", "Student")"
                    class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Home" ? "active" : "")">Home</a>
-
                 <a href="@Url.Action("MyBooks", "Student")"
                    class="nav-pill @(ViewData["ActivePage"]?.ToString() == "MyBooks" ? "active" : "")">My Books</a>
-
                 <a href="@Url.Action("Recommended", "Student")"
                    class="nav-pill @(ViewData["ActivePage"]?.ToString() == "Recommended" ? "active" : "")">Recommended</a>
             }
         </nav>
     </div>
 
-    @* controls *@
+    @* Controls - search removed *@
     <div class="controls-section">
-        <div class="search-pill">
-            <span style="opacity: 0.4;">🔍</span>
-            <input type="text" placeholder="search">
-        </div>
         @await Html.PartialAsync("_ProfileDropdown")
     </div>
 </div>

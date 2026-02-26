@@ -70,6 +70,28 @@
         flex-shrink: 0;
         color: #1e293b;
     }
+
+    .alert-error {
+        background: #fdecea;
+        color: #b71c1c;
+        padding: 14px 20px;
+        border-radius: 16px;
+        margin-bottom: 20px;
+        font-weight: 700;
+        border: 1px solid #f87171;
+        font-size: 0.95rem;
+    }
+
+    .alert-success {
+        background: #e6f9ed;
+        color: #1b5e20;
+        padding: 14px 20px;
+        border-radius: 16px;
+        margin-bottom: 20px;
+        font-weight: 700;
+        border: 1px solid #86efac;
+        font-size: 0.95rem;
+    }
 </style>
 
 <div style="display:flex; gap:40px; align-items:flex-start; min-height:600px; padding: 20px 0;">
@@ -95,6 +117,21 @@
 
     @* ── Borrow Form Panel ── *@
     <div style="flex:1;">
+
+        @* Error / Success messages *@
+        @if (TempData["StudentError"] != null)
+        {
+            <div class="alert-error">
+                ⚠️ @TempData["StudentError"]
+            </div>
+        }
+        @if (TempData["StudentSuccess"] != null)
+        {
+            <div class="alert-success">
+                ✅ @TempData["StudentSuccess"]
+            </div>
+        }
+
         <h2 style="font-weight:900; font-size:2rem; margin-bottom:8px; color:#1e293b;">
             Borrow this book
         </h2>
@@ -184,10 +221,8 @@
 </div>
 
 <script>
-    // ── Loan duration from system parameters (passed from controller) ─────────
     const LOAN_DAYS = @loanDays;
 
-    // ── Build allowed date range: today to today + 7, weekdays only ───────────
     (function () {
         const pickupInput = document.getElementById('PickupDate');
 
@@ -207,35 +242,27 @@
         pickupInput.min = toInputDate(today);
         pickupInput.max = toInputDate(maxDate);
 
-        // Pre-select today, or next weekday if today is weekend
         let defaultDate = new Date(today);
         while (defaultDate.getDay() === 0 || defaultDate.getDay() === 6) {
             defaultDate.setDate(defaultDate.getDate() + 1);
         }
         if (defaultDate <= maxDate) {
             pickupInput.value = toInputDate(defaultDate);
-            updateDueDate(toInputDate(defaultDate)); // show due date immediately
+            updateDueDate(toInputDate(defaultDate));
         }
     })();
 
-    // ── Compute and display due date from pickup date + loan duration ─────────
     function updateDueDate(pickupDateStr) {
         const display = document.getElementById('DueDateDisplay');
-        if (!pickupDateStr) {
-            display.value = '';
-            return;
-        }
+        if (!pickupDateStr) { display.value = ''; return; }
         const pickup = new Date(pickupDateStr + 'T00:00:00');
         const due = new Date(pickup);
         due.setDate(pickup.getDate() + LOAN_DAYS);
-
-        // Format as readable string e.g. "Mon, Jan 13, 2025"
         display.value = due.toLocaleDateString('en-US', {
             weekday: 'short', year: 'numeric', month: 'short', day: 'numeric'
         });
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────────
     function isWeekend(dateStr) {
         if (!dateStr) return false;
         const d = new Date(dateStr + 'T00:00:00');
@@ -256,26 +283,22 @@
         document.getElementById(id).style.display = show ? 'block' : 'none';
     }
 
-    // ── Live: update due date display when pickup date changes ────────────────
     document.getElementById('PickupDate').addEventListener('change', function () {
         const invalid = isWeekend(this.value) || isOutsideWindow(this.value);
         showErr('err-pickup', invalid);
         updateDueDate(invalid ? '' : this.value);
     });
 
-    // ── Validate on submit ────────────────────────────────────────────────────
     function validateAndConfirm() {
         let valid = true;
 
         const pickupDate = document.getElementById('PickupDate').value;
         const pickupTime = document.getElementById('PickupTime').value;
 
-        // Pickup Date: required + weekday + within today–today+7
         const pickupInvalid = !pickupDate || isWeekend(pickupDate) || isOutsideWindow(pickupDate);
         showErr('err-pickup', pickupInvalid);
         if (pickupInvalid) valid = false;
 
-        // Pickup Time: required + within 08:00–17:00
         let timeInvalid = !pickupTime;
         if (pickupTime) {
             const [h, m] = pickupTime.split(':').map(Number);

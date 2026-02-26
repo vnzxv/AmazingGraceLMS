@@ -418,10 +418,10 @@
         }
 </style>
 
-@if (TempData["SuccessMessage"] != null)
+@if (TempData["InventorySuccess"] != null)
 {
     <div id="successAlert" class="alert-success" style="margin-top:1rem;">
-        @TempData["SuccessMessage"]
+        @TempData["InventorySuccess"]
     </div>
     <script>
         setTimeout(function () {

@@ -7,8 +7,6 @@ using AmazingGraceMVC.Models.ViewModels;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Collections.Generic;
-using System.IO;
 
 namespace AmazingGraceMVC.Controllers
 {
@@ -16,13 +14,29 @@ namespace AmazingGraceMVC.Controllers
     {
         private readonly AmazingGraceMVCContext _context;
         private readonly UserManager<AmazingGraceMVCUser> _userManager;
-        public LibrarianController(AmazingGraceMVCContext context, UserManager<AmazingGraceMVCUser> userManager)
+
+        public LibrarianController(
+            AmazingGraceMVCContext context,
+            UserManager<AmazingGraceMVCUser> userManager)
         {
             _context = context;
             _userManager = userManager;
         }
+
+        // ── Helper: sets ViewData every Librarian page needs ──────────────────
+        private async Task SetLibrarianViewDataAsync(string activePage)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            ViewData["UserName"] = user?.FirstName ?? "Librarian";
+            ViewData["UserRole"] = "Librarian";
+            ViewData["ActivePage"] = activePage;
+        }
+
+        // ── Dashboard Index ───────────────────────────────────────────────────
         public async Task<IActionResult> Index()
         {
+            await SetLibrarianViewDataAsync("Home");
+
             var model = new LibrarianDashboardViewModel();
 
             // Totals
@@ -30,34 +44,91 @@ namespace AmazingGraceMVC.Controllers
             model.TotalStudents = await _context.Users.CountAsync(u => u.UserType == "Student");
             model.TotalLibrarians = await _context.Users.CountAsync(u => u.UserType == "Librarian");
 
-            // Loans
-            model.Loans = await _context.Loans
-                .Include(l => l.Book)
-                .Include(l => l.User)
-                .Select(l => new LoanInfo
-                {
-                    BorrowerName = $"{l.User.FirstName} {l.User.LastName}",
-                    BookTitle = l.Book.Title,
-                    BorrowDate = l.BorrowedAt,
-                    DueDate = l.DueAt ?? DateTime.MinValue,
-                    IsReturned = l.Status.Equals("Returned", StringComparison.OrdinalIgnoreCase)
-                })
-                .ToListAsync();
-
-            // Suggestions — compare enum values, not strings
+            // Suggestions
             model.ApprovedOrRejectedSuggestions = await _context.BookSuggestions
                 .Include(s => s.User)
                 .Where(s => s.Status == SuggestionStatus.Approved || s.Status == SuggestionStatus.Rejected)
                 .ToListAsync();
 
-            return View(model);
+            // ── Due counts by period ──────────────────────────────────────────
+            var today = DateTime.Today;
+            var weekEnd = today.AddDays(7);
+            var monthEnd = today.AddDays(30);
+            var yearEnd = today.AddDays(365);
+
+            var activeLoans = await _context.Loans
+                .Include(l => l.User)
+                .Include(l => l.Book)
+                .Where(l => l.Status != "Returned" && l.DueAt.HasValue)
+                .ToListAsync();
+
+            // Today: due date is today
+            model.DueToday = activeLoans
+                .Where(l => l.DueAt!.Value.Date == today)
+                .Select(l => new LoanInfo
+                {
+                    BorrowerName = $"{l.User.FirstName} {l.User.LastName}",
+                    BookTitle = l.Book.Title,
+                    BorrowDate = l.BorrowedAt,
+                    DueDate = l.DueAt!.Value,
+                    IsReturned = false
+                }).ToList();
+
+            // Week: due within next 7 days (including today)
+            model.DueThisWeek = activeLoans
+                .Where(l => l.DueAt!.Value.Date >= today && l.DueAt!.Value.Date <= weekEnd)
+                .Select(l => new LoanInfo
+                {
+                    BorrowerName = $"{l.User.FirstName} {l.User.LastName}",
+                    BookTitle = l.Book.Title,
+                    BorrowDate = l.BorrowedAt,
+                    DueDate = l.DueAt!.Value,
+                    IsReturned = false
+                }).ToList();
+
+            // Month: due within next 30 days
+            model.DueThisMonth = activeLoans
+                .Where(l => l.DueAt!.Value.Date >= today && l.DueAt!.Value.Date <= monthEnd)
+                .Select(l => new LoanInfo
+                {
+                    BorrowerName = $"{l.User.FirstName} {l.User.LastName}",
+                    BookTitle = l.Book.Title,
+                    BorrowDate = l.BorrowedAt,
+                    DueDate = l.DueAt!.Value,
+                    IsReturned = false
+                }).ToList();
+
+            // Year: due within next 365 days
+            model.DueThisYear = activeLoans
+                .Where(l => l.DueAt!.Value.Date >= today && l.DueAt!.Value.Date <= yearEnd)
+                .Select(l => new LoanInfo
+                {
+                    BorrowerName = $"{l.User.FirstName} {l.User.LastName}",
+                    BookTitle = l.Book.Title,
+                    BorrowDate = l.BorrowedAt,
+                    DueDate = l.DueAt!.Value,
+                    IsReturned = false
+                }).ToList();
+
+            // Keep Loans for any other dashboard usage
+            model.Loans = activeLoans
+                .Select(l => new LoanInfo
+                {
+                    BorrowerName = $"{l.User.FirstName} {l.User.LastName}",
+                    BookTitle = l.Book.Title,
+                    BorrowDate = l.BorrowedAt,
+                    DueDate = l.DueAt!.Value,
+                    IsReturned = l.Status.Equals("Returned", StringComparison.OrdinalIgnoreCase)
+                }).ToList();
+
+            return View("~/Views/Librarian/Index.cshtml", model);
         }
-        public IActionResult Transactions(string search, string filter)
+
+        // ── Transactions ──────────────────────────────────────────────────────
+        public async Task<IActionResult> Transactions(string search, string filter)
         {
-            ViewData["ActivePage"] = "Transactions";
+            await SetLibrarianViewDataAsync("Transactions");
             ViewData["CurrentFilter"] = filter;
-            ViewData["UserRole"] = "Librarian";
-            ViewData["UserName"] = _userManager.GetUserName(User);
 
             var loansQuery = _context.Loans
                 .Include(l => l.User)
@@ -67,14 +138,13 @@ namespace AmazingGraceMVC.Controllers
             if (!string.IsNullOrWhiteSpace(search))
             {
                 search = search.ToLower();
-
                 loansQuery = loansQuery.Where(l =>
                     l.User.FirstName.ToLower().Contains(search) ||
                     l.User.LastName.ToLower().Contains(search) ||
-                    l.Book.Title.ToLower().Contains(search)
-                );
+                    l.Book.Title.ToLower().Contains(search));
             }
-                var loans = loansQuery
+
+            var loans = loansQuery
                 .Select(l => new TransactionViewModel
                 {
                     Id = l.LoanId,
@@ -82,7 +152,7 @@ namespace AmazingGraceMVC.Controllers
                     BookTitle = l.Book.Title,
                     DateIssued = l.BorrowedAt,
                     DueDate = l.DueAt ?? DateTime.MinValue,
-                    Status = l.Status 
+                    Status = l.Status
                 })
                 .ToList();
 
@@ -94,13 +164,15 @@ namespace AmazingGraceMVC.Controllers
                 "Returned" => loans.Where(l => l.IsReturned).ToList(),
                 _ => loans
             };
-            return View(loans);
+
+            return View("~/Views/Librarian/Transactions.cshtml", loans);
         }
-        public async Task<IActionResult>ViewInventory(string search)
+
+        // ── ViewInventory ─────────────────────────────────────────────────────
+        public async Task<IActionResult> ViewInventory(string search)
         {
-            ViewData["UserName"] = "Sabrina";
-            ViewData["UserRole"] = "Librarian";
-            ViewData["ActivePage"] = "ViewInventory";
+            await SetLibrarianViewDataAsync("Inventory");
+
             var booksQuery = _context.Books.AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(search))
@@ -110,9 +182,9 @@ namespace AmazingGraceMVC.Controllers
                     b.Title.ToLower().Contains(search) ||
                     b.Author.ToLower().Contains(search) ||
                     (b.AccessionNo != null && b.AccessionNo.ToLower().Contains(search)) ||
-                    (b.Isbn != null && b.Isbn.ToLower().Contains(search))
-                );
+                    (b.Isbn != null && b.Isbn.ToLower().Contains(search)));
             }
+
             var books = await booksQuery
                 .Select(b => new BookViewModel
                 {
@@ -126,18 +198,22 @@ namespace AmazingGraceMVC.Controllers
                     BookCoverUrl = b.BookCoverUrl
                 })
                 .ToListAsync();
-            return View(books);
+
+            return View("~/Views/Librarian/ViewInventory.cshtml", books);
         }
+
+        // ── Redirects ─────────────────────────────────────────────────────────
         public IActionResult AddInventory()
-        {
-            return RedirectToAction("AddInventory", "Inventory");
-        }
+            => RedirectToAction("AddInventory", "Inventory");
+
         public IActionResult Edit(string id)
         {
             if (!int.TryParse(id, out var bookId))
                 return BadRequest("Invalid book id.");
             return RedirectToAction("Edit", "Inventory", new { id = bookId });
         }
+
+        // ── Active Loans ──────────────────────────────────────────────────────
         [HttpPost]
         public IActionResult ActiveLoans()
         {
@@ -148,6 +224,8 @@ namespace AmazingGraceMVC.Controllers
                 .ToList();
             return View(loans);
         }
+
+        // ── Search ────────────────────────────────────────────────────────────
         [HttpGet]
         public IActionResult Search(string query)
         {
@@ -155,43 +233,45 @@ namespace AmazingGraceMVC.Controllers
                 return RedirectToAction("ViewInventory", "Inventory");
 
             query = query.Trim().ToLower();
+
             var bookExists = _context.Books.Any(b =>
                 b.Title.ToLower().Contains(query) ||
                 b.Author.ToLower().Contains(query) ||
                 (b.AccessionNo != null && b.AccessionNo.ToLower().Contains(query)) ||
-                (b.Isbn != null && b.Isbn.ToLower().Contains(query))
-            );
+                (b.Isbn != null && b.Isbn.ToLower().Contains(query)));
 
             if (bookExists)
-            {
                 return RedirectToAction("ViewInventory", "Inventory", new { search = query });
-            }
+
             var transactionExists = _context.Loans
                 .Include(l => l.User)
                 .Include(l => l.Book)
                 .Any(l =>
                     l.User.FirstName.ToLower().Contains(query) ||
                     l.User.LastName.ToLower().Contains(query) ||
-                    l.Book.Title.ToLower().Contains(query)
-                );
+                    l.Book.Title.ToLower().Contains(query));
 
             if (transactionExists)
-            {
                 return RedirectToAction("Transactions", new { search = query });
-            }
 
-            TempData["ErrorMessage"] = "No matching inventory or transaction found.";
+            TempData["InventoryError"] = "No matching inventory or transaction found.";
             return RedirectToAction("ViewInventory", "Inventory");
         }
+
+        // ── Manage Suggestions ────────────────────────────────────────────────
         public async Task<IActionResult> ManageSuggestions()
         {
+            await SetLibrarianViewDataAsync("Home");
+
             var suggestions = await _context.BookSuggestions
-                .Include(s => s.User) 
+                .Include(s => s.User)
                 .OrderByDescending(s => s.CreatedAt)
                 .ToListAsync();
 
             return View(suggestions);
         }
+
+        // ── Mark Returned ─────────────────────────────────────────────────────
         [HttpPost]
         public IActionResult MarkReturned(int loanId)
         {
@@ -202,7 +282,6 @@ namespace AmazingGraceMVC.Controllers
                 loan.ReturnedAt = DateTime.Now;
                 _context.SaveChanges();
             }
-
             return RedirectToAction("Transactions");
         }
     }
