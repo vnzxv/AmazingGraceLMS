@@ -2,6 +2,9 @@
 @{
     Layout = "~/Views/Shared/Student/_StudentLayout.cshtml";
     ViewData["Title"] = "Borrow " + Model.Title;
+
+    // Read loan duration from ViewData (set by the controller)
+    var loanDays = ViewData["LoanDurationDays"] != null ? (int)ViewData["LoanDurationDays"] : 7;
 }
 
 <style>
@@ -42,6 +45,13 @@
         .form-input:focus {
             outline: none;
             border-color: #6366f1;
+        }
+
+        .form-input[readonly] {
+            background: #f1f5f9;
+            color: #475569;
+            cursor: not-allowed;
+            border-color: #e2e8f0;
         }
 
     .field-error {
@@ -105,7 +115,9 @@
                     <input type="date" id="PickupDate" name="PickupDate"
                            class="form-input" required />
                 </div>
-                <div class="field-error" id="err-pickup">⚠️ Please select a pickup date (weekdays only).</div>
+                <div class="field-error" id="err-pickup">
+                    ⚠️ Please select a valid pickup date (today or within the next 7 days, weekdays only).
+                </div>
 
                 @* Pickup Time *@
                 <div style="display:flex; align-items:center; gap:20px; margin-bottom:8px;">
@@ -116,13 +128,17 @@
                 </div>
                 <div class="field-error" id="err-time">⚠️ Library hours are 8:00 AM – 5:00 PM only.</div>
 
-                @* Due Date *@
+                @* Due Date — read-only, computed from pickup date + system loan duration *@
                 <div style="display:flex; align-items:center; gap:20px; margin-bottom:8px;">
                     <label class="borrow-label">Due Date:</label>
-                    <input type="date" id="DueDate" name="DueDate"
-                           class="form-input" required />
+                    <input type="text" id="DueDateDisplay"
+                           class="form-input" readonly
+                           placeholder="Auto-calculated from pickup date" />
                 </div>
-                <div class="field-error" id="err-due">⚠️ Please select a due date (must be after pickup date, weekdays only).</div>
+                <div style="margin-left:180px; margin-top:-10px; margin-bottom:14px;
+                            font-size:0.8rem; color:#64748b; font-weight:600;">
+                    📋 Based on library policy: <strong>@loanDays day(s)</strong> loan period
+                </div>
 
                 <div style="display:flex; gap:20px; justify-content:flex-end; margin-top:30px;">
                     <button type="button" onclick="validateAndConfirm()"
@@ -144,7 +160,7 @@
         <div style="margin-top:20px; background:#fef9ec; border:1px solid #fde68a;
                     border-radius:16px; padding:14px 20px; font-size:0.85rem; color:#92400e; font-weight:600;">
             📌 <strong>Reminder:</strong> Pickup is only available <strong>Monday – Friday, 8:00 AM – 5:00 PM</strong>.
-            Your request will be reviewed by the librarian before it is confirmed.
+            The <strong>due date</strong> is automatically set to <strong>@loanDays day(s)</strong> from your pickup date.
         </div>
     </div>
 </div>
@@ -168,43 +184,106 @@
 </div>
 
 <script>
+    // ── Loan duration from system parameters (passed from controller) ─────────
+    const LOAN_DAYS = @loanDays;
+
+    // ── Build allowed date range: today to today + 7, weekdays only ───────────
+    (function () {
+        const pickupInput = document.getElementById('PickupDate');
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const maxDate = new Date(today);
+        maxDate.setDate(today.getDate() + 7);
+
+        function toInputDate(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        pickupInput.min = toInputDate(today);
+        pickupInput.max = toInputDate(maxDate);
+
+        // Pre-select today, or next weekday if today is weekend
+        let defaultDate = new Date(today);
+        while (defaultDate.getDay() === 0 || defaultDate.getDay() === 6) {
+            defaultDate.setDate(defaultDate.getDate() + 1);
+        }
+        if (defaultDate <= maxDate) {
+            pickupInput.value = toInputDate(defaultDate);
+            updateDueDate(toInputDate(defaultDate)); // show due date immediately
+        }
+    })();
+
+    // ── Compute and display due date from pickup date + loan duration ─────────
+    function updateDueDate(pickupDateStr) {
+        const display = document.getElementById('DueDateDisplay');
+        if (!pickupDateStr) {
+            display.value = '';
+            return;
+        }
+        const pickup = new Date(pickupDateStr + 'T00:00:00');
+        const due = new Date(pickup);
+        due.setDate(pickup.getDate() + LOAN_DAYS);
+
+        // Format as readable string e.g. "Mon, Jan 13, 2025"
+        display.value = due.toLocaleDateString('en-US', {
+            weekday: 'short', year: 'numeric', month: 'short', day: 'numeric'
+        });
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
     function isWeekend(dateStr) {
         if (!dateStr) return false;
         const d = new Date(dateStr + 'T00:00:00');
-        return d.getDay() === 0 || d.getDay() === 6; // 0=Sun, 6=Sat
+        return d.getDay() === 0 || d.getDay() === 6;
+    }
+
+    function isOutsideWindow(dateStr) {
+        if (!dateStr) return true;
+        const selected = new Date(dateStr + 'T00:00:00');
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const maxDate = new Date(today);
+        maxDate.setDate(today.getDate() + 7);
+        return selected < today || selected > maxDate;
     }
 
     function showErr(id, show) {
         document.getElementById(id).style.display = show ? 'block' : 'none';
     }
 
+    // ── Live: update due date display when pickup date changes ────────────────
+    document.getElementById('PickupDate').addEventListener('change', function () {
+        const invalid = isWeekend(this.value) || isOutsideWindow(this.value);
+        showErr('err-pickup', invalid);
+        updateDueDate(invalid ? '' : this.value);
+    });
+
+    // ── Validate on submit ────────────────────────────────────────────────────
     function validateAndConfirm() {
         let valid = true;
 
         const pickupDate = document.getElementById('PickupDate').value;
         const pickupTime = document.getElementById('PickupTime').value;
-        const dueDate    = document.getElementById('DueDate').value;
 
-        // ── Pickup Date: required + no weekends ──
-        const pickupInvalid = !pickupDate || isWeekend(pickupDate);
+        // Pickup Date: required + weekday + within today–today+7
+        const pickupInvalid = !pickupDate || isWeekend(pickupDate) || isOutsideWindow(pickupDate);
         showErr('err-pickup', pickupInvalid);
         if (pickupInvalid) valid = false;
 
-        // ── Pickup Time: required + within 08:00–17:00 ──
+        // Pickup Time: required + within 08:00–17:00
         let timeInvalid = !pickupTime;
         if (pickupTime) {
             const [h, m] = pickupTime.split(':').map(Number);
             const totalMins = h * 60 + m;
-            if (totalMins < 480 || totalMins > 1020) timeInvalid = true; // 8:00=480, 17:00=1020
+            if (totalMins < 480 || totalMins > 1020) timeInvalid = true;
         }
         showErr('err-time', timeInvalid);
         if (timeInvalid) valid = false;
-
-        // ── Due Date: required + no weekends + after pickup ──
-        let dueInvalid = !dueDate || isWeekend(dueDate);
-        if (!dueInvalid && pickupDate && dueDate <= pickupDate) dueInvalid = true;
-        showErr('err-due', dueInvalid);
-        if (dueInvalid) valid = false;
 
         if (valid) {
             document.getElementById('successOverlay').style.display = 'flex';
@@ -214,22 +293,4 @@
     function submitFinalForm() {
         document.getElementById('borrowForm').submit();
     }
-
-    // ── Restrict date pickers to weekdays only (visual feedback) ──
-    document.getElementById('PickupDate').addEventListener('change', function () {
-        if (isWeekend(this.value)) {
-            showErr('err-pickup', true);
-        } else {
-            showErr('err-pickup', false);
-        }
-    });
-
-    document.getElementById('DueDate').addEventListener('change', function () {
-        const pickup = document.getElementById('PickupDate').value;
-        if (isWeekend(this.value) || (pickup && this.value <= pickup)) {
-            showErr('err-due', true);
-        } else {
-            showErr('err-due', false);
-        }
-    });
 </script>

@@ -9,6 +9,13 @@
     var recentLoans = ViewData["RecentLoans"] as List<Loan> ?? new List<Loan>();
     var bookSuggestions = ViewData["BookSuggestions"] as List<BookSuggestionViewModel> ?? new List<BookSuggestionViewModel>();
     var recommendedBooks = ViewData["RecommendedBooks"] as List<Book> ?? new List<Book>();
+
+    // ── Only show messages that came from Student actions ─────────────────────
+    // We use a StudentMessage key instead of the generic SuccessMessage/ErrorMessage
+    // so Librarian/Admin TempData never bleeds into this page.
+    var studentSuccess = TempData["StudentSuccess"]?.ToString();
+    var studentPending = TempData["StudentPending"]?.ToString();
+    var studentError = TempData["StudentError"]?.ToString();
 }
 
 <style>
@@ -117,27 +124,22 @@
         <div class="bubbly-card">
             <span class="card-label">Request a Book</span>
 
-            @* ✅ Correct message: request submitted, not "successfully borrowed" *@
-            @if (TempData["BorrowRequestSent"] != null)
+            @* Only show messages that were set by Student actions *@
+            @if (studentSuccess != null)
             {
-                <div class="pending-card">
-                    ⏳ @TempData["BorrowRequestSent"]
-                </div>
+                <div class="success-card">✅ @studentSuccess</div>
             }
-            @if (TempData["SuccessMessage"] != null)
+            @if (studentPending != null)
             {
-                <div class="success-card">✅ @TempData["SuccessMessage"]</div>
+                <div class="pending-card">⏳ @studentPending</div>
             }
-            @if (TempData["PendingMessage"] != null)
+            @if (studentError != null)
             {
-                <div class="pending-card">⏳ @TempData["PendingMessage"]</div>
-            }
-            @if (TempData["ErrorMessage"] != null)
-            {
-                <div class="error-card">⚠️ @TempData["ErrorMessage"]</div>
+                <div class="error-card">⚠️ @studentError</div>
             }
 
             <form asp-controller="Student" asp-action="RequestBook" method="post" class="request-form">
+                @Html.AntiForgeryToken()
                 <div class="form-group">
                     <label for="book_title">Book Title</label>
                     <input type="text" id="book_title" name="book_title"
@@ -160,7 +162,6 @@
                 {
                     @foreach (var book in recommendedBooks)
                     {
-                        @* ✅ Links directly to Borrow page *@
                         <a href="@Url.Action("Borrow", "Student", new { id = book.BookId })"
                            class="book-circle-link" title="Borrow: @book.Title">
                             <div class="book-circle">
@@ -222,7 +223,7 @@
                                 Returned: @(loan.ReturnedAt?.ToString("MMM dd, yyyy") ?? "Not returned yet")
                             </span><br />
                             <span class="history-status @(loan.ReturnedAt != null ? "status-returned" : "status-pending")">
-                                @(loan.ReturnedAt != null ? "Returned" : "Pending Approval")
+                                @(loan.ReturnedAt != null ? "Returned" : "Pending Pick Up")
                             </span>
                         </div>
                     </li>

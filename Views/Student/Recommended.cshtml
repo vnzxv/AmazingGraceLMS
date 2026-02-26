@@ -8,7 +8,7 @@
 <style>
     .recommendation-wrapper {
         position: relative;
-        overflow: hidden; 
+        overflow: hidden;
         border-radius: 40px;
         min-height: 700px;
     }
@@ -33,21 +33,49 @@
     }
 
         .nav-pill.active {
-            background: #5c6bc0 !important; 
-            color: #fbbf24 !important; 
+            background: #5c6bc0 !important;
+            color: #fbbf24 !important;
         }
+
+    /* ── Scrollable book grid container ── */
+    .book-grid-scroll {
+        max-height: 520px;
+        overflow-y: auto;
+        padding-right: 8px;
+        /* custom scrollbar */
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 transparent;
+    }
+
+        .book-grid-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .book-grid-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .book-grid-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+
+            .book-grid-scroll::-webkit-scrollbar-thumb:hover {
+                background: #94a3b8;
+            }
 
     .book-grid {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
-        gap: 25px;
+        gap: 18px;
     }
 
+    /* ── Smaller book cards ── */
     .book-container {
         background: rgba(255, 255, 255, 0.3);
-        border-radius: 30px;
+        border-radius: 20px;
         width: 100%;
-        aspect-ratio: 1 / 1;
+        aspect-ratio: 2 / 3; /* portrait book shape instead of square */
         display: flex;
         align-items: center;
         justify-content: center;
@@ -57,7 +85,8 @@
     }
 
         .book-container:hover {
-            transform: scale(1.05);
+            transform: scale(1.04);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.12);
         }
 
     .book-cover-img {
@@ -66,13 +95,26 @@
         object-fit: cover;
     }
 
+    .book-title-label {
+        margin-top: 7px;
+        font-weight: 700;
+        color: #1e293b;
+        font-size: 0.8rem;
+        text-align: center;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        width: 100%;
+    }
+
+    /* ── Side detail overlay ── */
     .book-detail-overlay {
         position: absolute;
         top: 0;
-        right: -100%; 
+        right: -100%;
         width: 38%;
         height: 100%;
-        background: #facc15; 
+        background: #facc15;
         border-radius: 40px;
         padding: 40px;
         transition: right 0.5s cubic-bezier(0.25, 1, 0.5, 1);
@@ -82,14 +124,15 @@
         align-items: center;
         text-align: center;
         box-shadow: -10px 0 30px rgba(0,0,0,0.1);
+        overflow-y: auto;
     }
 
         .book-detail-overlay.active {
-            right: 0; 
+            right: 0;
         }
 
     .borrow-btn {
-        background: #3b82f6; 
+        background: #3b82f6;
         color: white;
         padding: 12px 50px;
         border-radius: 50px;
@@ -98,7 +141,12 @@
         margin-top: 25px;
         cursor: pointer;
         text-decoration: none;
+        display: inline-block;
     }
+
+        .borrow-btn:hover {
+            background: #2563eb;
+        }
 
     .close-arrow {
         position: absolute;
@@ -112,7 +160,10 @@
 <div class="category-nav">
     @{
         var categories = new Dictionary<string, string> {
-        { "History", "🏛️" }, { "Non-Fiction", "🌍" }, { "Fiction", "🖋️" }, { "Arts and Music", "🎨" }
+        { "History",      "🏛️" },
+        { "Non-Fiction",  "🌍" },
+        { "Fiction",      "🖋️" },
+        { "Arts and Music","🎨" }
         };
     }
     @foreach (var cat in categories)
@@ -125,39 +176,46 @@
 </div>
 
 <div class="recommendation-wrapper">
-    <div class="bubbly-card" style="background: rgba(255, 255, 255, 0.4); padding: 40px; min-height: 700px; border-radius: 40px;">
-        <h2 style="font-weight: 800; margin-bottom: 30px;">Book Recommendation</h2>
+    <div class="bubbly-card" style="background: rgba(255,255,255,0.4); padding: 40px; min-height: 700px; border-radius: 40px;">
+        <h2 style="font-weight: 800; margin-bottom: 20px;">Book Recommendation</h2>
 
-        <div class="book-grid">
-            @foreach (var book in Model.RecommendedBooks)
-            {
-                <div style="display: flex; flex-direction: column; align-items: center;"
-                     onclick="showDetails('@book.Title', '@book.BookCoverUrl', '@book.BookId')">
-                    <div class="book-container">
-                        <img src="@book.BookCoverUrl" class="book-cover-img" onerror="this.src='/images/placeholder.jpg'" />
+        @* ── Scrollable wrapper around the grid ── *@
+        <div class="book-grid-scroll">
+            <div class="book-grid">
+                @foreach (var book in Model.RecommendedBooks)
+                {
+                    <div style="display:flex; flex-direction:column; align-items:center;"
+                         onclick="showDetails('@Html.Raw(book.Title.Replace("'", "\\'"))', '@book.BookCoverUrl', '@book.BookId')">
+                        <div class="book-container">
+                            <img src="@book.BookCoverUrl"
+                                 class="book-cover-img"
+                                 onerror="this.src='/images/book_placeholder.png'"
+                                 alt="@book.Title" />
+                        </div>
+                        <p class="book-title-label" title="@book.Title">@book.Title</p>
                     </div>
-                    <p style="margin-top: 10px; font-weight: 700; color: #1e293b;">@book.Title</p>
-                </div>
-            }
+                }
 
-            @for (int i = 0; i < (8 - Model.RecommendedBooks.Count); i++)
-            {
-                <div class="book-container" style="background: rgba(255,255,255,0.2);"></div>
-            }
+                @* Fill remaining empty slots up to 8 *@
+                @for (int i = 0; i < Math.Max(0, 8 - Model.RecommendedBooks.Count); i++)
+                {
+                    <div class="book-container" style="background: rgba(255,255,255,0.2);"></div>
+                }
+            </div>
         </div>
     </div>
 
+    @* ── Side detail panel ── *@
     <div id="sideDetail" class="book-detail-overlay">
-        <img id="detailImg" src="" style="width: 220px; border-radius: 20px; box-shadow: 0 10px 20px rgba(0,0,0,0.2);" />
-        <h1 id="detailTitle" style="margin-top: 25px; font-weight: 900; color: #111827;"></h1>
-        <p id="detailText" style="margin-top: 20px; font-weight: 500; line-height: 1.6; color: #1e293b;">
+        <img id="detailImg" src="" alt="Book cover"
+             style="width:180px; border-radius:16px; box-shadow:0 10px 20px rgba(0,0,0,0.2);" />
+        <h2 id="detailTitle" style="margin-top:20px; font-weight:900; color:#111827; font-size:1.3rem;"></h2>
+        <p id="detailText" style="margin-top:15px; font-weight:500; line-height:1.6; color:#1e293b; font-size:0.9rem;">
             Loading description...
         </p>
-
         <a id="borrowLink" href="#" class="borrow-btn">Borrow</a>
-
         <div class="close-arrow" onclick="hideDetails()">
-            <i class="fa-solid fa-arrow-left"></i>
+            <i class="fa-solid fa-arrow-left"></i> Back
         </div>
     </div>
 </div>
@@ -165,15 +223,13 @@
 <script>
     function showDetails(title, img, id) {
         document.getElementById('detailTitle').innerText = title;
-        document.getElementById('detailImg').src = img;
-        document.getElementById('borrowLink').href = "/Student/Borrow/" + id;
-
-        if(title === "The Little Prince") {
-            document.getElementById('detailText').innerText = "The Little Prince is a philosophical tale about a pilot who crash-lands in the Sahara Desert and meets a young prince from a small asteroid...";
-        } else {
-            document.getElementById('detailText').innerText = "Discover the inspiring story and beautiful illustrations of this educational classic.";
-        }
-
+        document.getElementById('detailImg').src = img || '/images/book_placeholder.png';
+        document.getElementById('detailImg').onerror = function () {
+            this.src = '/images/book_placeholder.png';
+        };
+        document.getElementById('borrowLink').href = '/Student/Borrow/' + id;
+        document.getElementById('detailText').innerText =
+            'Discover the story and world of "' + title + '". Click Borrow to request this book from the library.';
         document.getElementById('sideDetail').classList.add('active');
     }
 

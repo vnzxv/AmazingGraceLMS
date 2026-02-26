@@ -88,6 +88,8 @@ namespace AmazingGraceMVC.Controllers
                 DueDate = l.DueAt ?? DateTime.Now
             }).ToList();
 
+            ViewData["UserName"] = (await _userManager.GetUserAsync(User))?.FirstName ?? "Student";
+            ViewData["UserRole"] = "Student";
             ViewData["ActivePage"] = "MyBooks";
             return View(borrowedBooks);
         }
@@ -119,6 +121,8 @@ namespace AmazingGraceMVC.Controllers
                     : 0m
             }).ToList();
 
+            ViewData["UserName"] = (await _userManager.GetUserAsync(User))?.FirstName ?? "Student";
+            ViewData["UserRole"] = "Student";
             ViewData["ActivePage"] = "MyTransactions";
             return View(transactions);
         }
@@ -132,6 +136,18 @@ namespace AmazingGraceMVC.Controllers
         [HttpPost]
         public async Task<IActionResult> RequestBook(string book_title, string book_author)
         {
+            if (string.IsNullOrWhiteSpace(book_title))
+            {
+                TempData["StudentError"] = "Book title is required.";
+                return RedirectToAction("Index");
+            }
+
+            if (string.IsNullOrWhiteSpace(book_author))
+            {
+                TempData["StudentError"] = "Author name is required.";
+                return RedirectToAction("Index");
+            }
+
             var user = await _userManager.GetUserAsync(User);
             if (user == null)
                 return RedirectToAction("Login", "Account");
@@ -144,7 +160,7 @@ namespace AmazingGraceMVC.Controllers
 
             if (existingSuggestion != null)
             {
-                TempData["ErrorMessage"] = "You already suggested this book and it's still pending.";
+                TempData["StudentError"] = "You already suggested this book and it's still pending.";
                 return RedirectToAction("Index");
             }
 
@@ -160,7 +176,7 @@ namespace AmazingGraceMVC.Controllers
             _context.BookSuggestions.Add(suggestion);
             await _context.SaveChangesAsync();
 
-            TempData["PendingMessage"] = "Your book request is now pending approval.";
+            TempData["StudentPending"] = "Your book request is now pending approval.";
             return RedirectToAction("Index");
         }
 
@@ -169,10 +185,8 @@ namespace AmazingGraceMVC.Controllers
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return Unauthorized();
 
-            // Use contextual bandit for recommendations, filtered by category if selected
             var recommendedBooks = await _recommender.RecommendAsync(user, topN: 8, category: category);
 
-            // If no books found in category, fall back to bandit without category filter
             if (!recommendedBooks.Any() && !string.IsNullOrWhiteSpace(category))
                 recommendedBooks = await _recommender.RecommendAsync(user, topN: 8);
 
@@ -183,6 +197,8 @@ namespace AmazingGraceMVC.Controllers
                 SelectedCategory = category
             };
 
+            ViewData["UserName"] = user.FirstName;
+            ViewData["UserRole"] = "Student";
             ViewData["ActivePage"] = "Recommended";
             return View(viewModel);
         }
@@ -211,6 +227,8 @@ namespace AmazingGraceMVC.Controllers
                 SelectedCategory = null
             };
 
+            ViewData["UserName"] = user.FirstName;
+            ViewData["UserRole"] = "Student";
             ViewData["ActivePage"] = "Recommended";
             ViewData["SearchQuery"] = query;
             return View("Recommended", viewModel);
@@ -221,22 +239,35 @@ namespace AmazingGraceMVC.Controllers
             var book = await _context.Books.FindAsync(id);
             if (book == null) return NotFound();
 
+            ViewData["UserName"] = (await _userManager.GetUserAsync(User))?.FirstName ?? "Student";
+            ViewData["UserRole"] = "Student";
             ViewData["ActivePage"] = "Recommended";
             return View(book);
         }
 
+        // ── Borrow GET — loads the borrow form ───────────────────────────────
         public async Task<IActionResult> Borrow(int id)
         {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Unauthorized();
+
             var book = await _context.Books.FindAsync(id);
             if (book == null) return NotFound();
 
+            // ── Read loan duration from system parameters ─────────────────────
+            var systemParams = await _context.SystemParameters.FirstOrDefaultAsync();
+            ViewData["LoanDurationDays"] = systemParams?.MaxLoanDuration ?? 7;
+
+            ViewData["UserName"] = user.FirstName;
+            ViewData["UserRole"] = "Student";
             ViewData["ActivePage"] = "Recommended";
             return View(book);
         }
 
+        // ── ProcessBorrow POST — handles form submission ──────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ProcessBorrow(int BookId)
+        public async Task<IActionResult> ProcessBorrow(int BookId, string PickupDate, string PickupTime)
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return Unauthorized();
@@ -246,30 +277,52 @@ namespace AmazingGraceMVC.Controllers
 
             bool alreadyBorrowed = await _context.Loans
                 .AnyAsync(l => l.BookId == BookId && l.UserId == user.Id && l.Status == "Borrowed");
-
             if (alreadyBorrowed)
             {
-                TempData["ErrorMessage"] = "You have already borrowed this book.";
+                TempData["StudentError"] = "You have already borrowed this book.";
                 return RedirectToAction("MyBooks");
+            }
+
+            // ── Parse pickup date ─────────────────────────────────────────────
+            if (!DateTime.TryParse(PickupDate, out var pickupDate))
+            {
+                TempData["StudentError"] = "Invalid pickup date.";
+                return RedirectToAction("Borrow", new { id = BookId });
+            }
+
+            // ── Read loan duration from system parameters ─────────────────────
+            var systemParams = await _context.SystemParameters.FirstOrDefaultAsync();
+            int loanDurationDays = systemParams?.MaxLoanDuration ?? 7;
+
+            // ── Due date = pickup date + loan duration ────────────────────────
+            var dueDate = pickupDate.AddDays(loanDurationDays);
+
+            // ── Combine pickup date + time into BorrowedAt ────────────────────
+            DateTime borrowedAt = pickupDate.Date;
+            if (!string.IsNullOrWhiteSpace(PickupTime) && TimeSpan.TryParse(PickupTime, out var pickupTime))
+            {
+                borrowedAt = pickupDate.Date + pickupTime;
             }
 
             var loan = new Loan
             {
                 BookId = book.BookId,
                 UserId = user.Id,
-                BorrowedAt = DateTime.UtcNow,
-                DueAt = DateTime.UtcNow.AddDays(7),
-                Status = "Borrowed",
+                BorrowedAt = borrowedAt,   // stores the student's chosen pickup date+time
+                DueAt = dueDate,
+                Status = "Pending",
                 RequestDate = DateTime.UtcNow
             };
 
             _context.Loans.Add(loan);
             await _context.SaveChangesAsync();
 
-            // Tell the bandit this student borrowed this book (+1 reward)
+            // Tell the bandit this student requested this book (+1 reward)
             await _recommender.UpdateScoreAsync(user.Id, BookId, liked: true);
 
-            TempData["SuccessMessage"] = $"You successfully borrowed '{book.Title}'!";
+            TempData["StudentSuccess"] = $"You successfully requested '{book.Title}'! " +
+                                         $"Due date will be {dueDate:MMM dd, yyyy} " +
+                                         $"({loanDurationDays} day(s) from your pickup date).";
             return RedirectToAction("MyBooks");
         }
     }
