@@ -74,7 +74,8 @@ namespace AmazingGraceMVC.Controllers
             if (user == null) return Unauthorized();
 
             var loans = await _context.Loans
-                .Where(l => l.UserId == user.Id && l.Status == "Borrowed")
+                .Where(l => l.UserId == user.Id &&
+                           (l.Status == "Borrowed" || l.Status == "Pending"))
                 .Include(l => l.Book)
                 .ToListAsync();
 
@@ -88,8 +89,6 @@ namespace AmazingGraceMVC.Controllers
                 DueDate = l.DueAt ?? DateTime.Now
             }).ToList();
 
-            ViewData["UserName"] = (await _userManager.GetUserAsync(User))?.FirstName ?? "Student";
-            ViewData["UserRole"] = "Student";
             ViewData["ActivePage"] = "MyBooks";
             return View(borrowedBooks);
         }
