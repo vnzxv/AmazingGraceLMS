@@ -1,9 +1,17 @@
-@using AmazingGraceMVC.Models.Student
 @model List<AmazingGraceMVC.Models.Student.BorrowedBook>
 @{
     Layout = "~/Views/Shared/Student/_StudentLayout.cshtml";
     ViewData["Title"] = "My Borrowed Books";
     ViewData["ActivePage"] = "MyBooks";
+
+    // Gracie rating prompt data (set by controller for most recent unrated loan)
+    var ratingLoanId = ViewData["RatingLoanId"] as int?;
+    var ratingBookId = ViewData["RatingBookId"] as int?;
+    var ratingTitle = ViewData["RatingBookTitle"] as string;
+    var ratingCover = ViewData["RatingBookCover"] as string;
+    var ratingPrompt = ViewData["RatingPrompt"] as string;
+    var ratingCtx = ViewData["RatingContext"] as string ?? "Active";
+    var showRating = ratingLoanId.HasValue && !string.IsNullOrEmpty(ratingPrompt);
 }
 
 <style>
@@ -57,7 +65,7 @@
         position: absolute;
         top: 50%;
         left: 50%;
-        transform: translate(-50%, -50%);
+        transform: translate(-50%,-50%);
         font-size: 1.2rem;
         font-weight: 700;
         color: #4b5563;
@@ -65,6 +73,7 @@
         white-space: nowrap;
     }
 
+    /* ── Book loan card ──────────────────────────────────────────── */
     .book-loan-card {
         background: rgba(255,255,255,0.85);
         width: 420px;
@@ -75,12 +84,67 @@
         margin-bottom: 16px;
         box-shadow: 0 4px 12px rgba(0,0,0,0.05);
         transition: transform 0.2s;
+        position: relative;
     }
 
         .book-loan-card:hover {
             transform: translateY(-2px);
         }
 
+    /* ── Gracie rating nudge on the card ─────────────────────────── */
+    .gracie-rate-nudge {
+        margin-top: 14px;
+        padding: 12px 14px;
+        background: linear-gradient(135deg, #fef9c3, #fef3c7);
+        border: 1.5px solid #fde68a;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .gracie-rate-nudge-avatar {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #f59e0b, #ef4444);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        flex-shrink: 0;
+        box-shadow: 0 2px 8px rgba(245,158,11,0.3);
+    }
+
+    .gracie-rate-nudge-text {
+        flex: 1;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #78350f;
+        line-height: 1.4;
+    }
+
+    .gracie-rate-nudge-btn {
+        padding: 6px 14px;
+        border-radius: 99px;
+        border: none;
+        font-weight: 800;
+        font-size: 0.75rem;
+        cursor: pointer;
+        background: #f59e0b;
+        color: white;
+        white-space: nowrap;
+        transition: background 0.2s;
+        text-decoration: none;
+        display: inline-block;
+    }
+
+        .gracie-rate-nudge-btn:hover {
+            background: #d97706;
+            color: white;
+        }
+
+    /* ── Badges ──────────────────────────────────────────────────── */
     .status-badge {
         display: inline-block;
         padding: 4px 14px;
@@ -110,21 +174,6 @@
         color: #991b1b;
     }
 
-    .back-arrow {
-        position: absolute;
-        bottom: 30px;
-        right: 40px;
-        font-size: 1.4rem;
-        color: #1e293b;
-        cursor: pointer;
-        transition: 0.2s;
-        text-decoration: none;
-    }
-
-        .back-arrow:hover {
-            transform: translateX(-5px);
-        }
-
     .alert-error {
         background: #fdecea;
         color: #b71c1c;
@@ -146,6 +195,21 @@
         border: 1px solid #86efac;
         font-size: 0.95rem;
     }
+
+    .back-arrow {
+        position: absolute;
+        bottom: 30px;
+        right: 40px;
+        font-size: 1.4rem;
+        color: #1e293b;
+        cursor: pointer;
+        transition: 0.2s;
+        text-decoration: none;
+    }
+
+        .back-arrow:hover {
+            transform: translateX(-5px);
+        }
 </style>
 
 <div class="category-nav">
@@ -155,7 +219,6 @@
     <a href="#" class="category-pill">🎨 Arts and Music</a>
 </div>
 
-@* Notifications *@
 @if (TempData["StudentError"] != null)
 {
     <div class="alert-error">⚠️ @TempData["StudentError"]</div>
@@ -181,55 +244,53 @@
                 bool isUpcoming = !isReturned && book.PickupDate > DateTime.Today;
                 bool isOverdue = !isReturned && book.DueDate < DateTime.Today;
 
-                string badgeClass;
-                string badgeLabel;
+                string badgeClass, badgeLabel;
+                if (isReturned) { badgeClass = "badge-returned"; badgeLabel = "✅ Returned"; }
+                else if (isUpcoming) { badgeClass = "badge-pending"; badgeLabel = "⏳ Pending Pickup"; }
+                else if (isOverdue) { badgeClass = "badge-overdue"; badgeLabel = "⚠️ Overdue"; }
+                else { badgeClass = "badge-active"; badgeLabel = "📖 Active Loan"; }
 
-                if (isReturned)
-                {
-                    badgeClass = "badge-returned";
-                    badgeLabel = "✅ Returned";
-                }
-                else if (isUpcoming)
-                {
-                    badgeClass = "badge-pending";
-                    badgeLabel = "⏳ Pending Pickup";
-                }
-                else if (isOverdue)
-                {
-                    badgeClass = "badge-overdue";
-                    badgeLabel = "⚠️ Overdue";
-                }
-                else
-                {
-                    badgeClass = "badge-active";
-                    badgeLabel = "📖 Active Loan";
-                }
+                // Should we show a Gracie nudge on this specific card?
+                bool showNudge = showRating && ratingBookId == book.LoanId;
 
                 <div class="book-loan-card">
-                    <img src="@(string.IsNullOrEmpty(book.ImagePath) ? "/images/book_placeholder.png" : book.ImagePath)"
-                         style="width:100px; height:130px; border-radius:16px; object-fit:cover; flex-shrink:0;"
-                         onerror="this.src='/images/book_placeholder.png'" />
+                    <div style="display:flex; flex-direction:column; width:100%;">
+                        <div style="display:flex; gap:20px;">
+                            <img src="@(string.IsNullOrEmpty(book.ImagePath) ? "/images/book_placeholder.png" : book.ImagePath)"
+                                 style="width:100px;height:130px;border-radius:16px;object-fit:cover;flex-shrink:0;"
+                                 onerror="this.src='/images/book_placeholder.png'" />
 
-                    <div style="flex:1; display:flex; flex-direction:column; justify-content:center;">
-                        <span style="background:#e2e8f0; padding:4px 12px; border-radius:20px;
-                                             font-size:0.78rem; font-weight:800; align-self:flex-start;
-                                             margin-bottom:8px; color:#1e293b;">
-                            @book.Title
-                        </span>
+                            <div style="flex:1;display:flex;flex-direction:column;justify-content:center;">
+                                <span style="background:#e2e8f0;padding:4px 12px;border-radius:20px;
+                                                     font-size:0.78rem;font-weight:800;align-self:flex-start;
+                                                     margin-bottom:8px;color:#1e293b;">
+                                    @book.Title
+                                </span>
+                                <span class="status-badge @badgeClass">@badgeLabel</span>
+                                <p style="margin-top:10px;color:#475569;font-size:0.82rem;font-weight:600;">
+                                    Due: <span style="color:#ef4444;font-weight:800;">@book.DueDate.ToString("MMMM dd, yyyy")</span>
+                                </p>
+                                @if (isUpcoming && !isReturned)
+                                {
+                                    <p style="font-size:0.78rem;color:#92400e;margin-top:4px;font-weight:600;">
+                                        Waiting for librarian confirmation.
+                                    </p>
+                                }
+                            </div>
+                        </div>
 
-                        <span class="status-badge @badgeClass">@badgeLabel</span>
-
-                        <p style="margin-top:10px; color:#475569; font-size:0.82rem; font-weight:600;">
-                            Due: <span style="color:#ef4444; font-weight:800;">
-                                @book.DueDate.ToString("MMMM dd, yyyy")
-                            </span>
-                        </p>
-
-                        @if (isUpcoming && !isReturned)
+                        @* ── Gracie rating nudge (shown only on the unrated loan) ── *@
+                        @if (showNudge)
                         {
-                            <p style="font-size:0.78rem; color:#92400e; margin-top:4px; font-weight:600;">
-                                Waiting for librarian confirmation.
-                            </p>
+                            <div class="gracie-rate-nudge">
+                                <div class="gracie-rate-nudge-avatar">📚</div>
+                                <div class="gracie-rate-nudge-text">
+                                    Gracie wants to know — how's this read going?
+                                </div>
+                                <button class="gracie-rate-nudge-btn" onclick="openRatingModal()">
+                                    Rate it 💛
+                                </button>
+                            </div>
                         }
                     </div>
                 </div>
@@ -237,9 +298,7 @@
         }
         else
         {
-            <div class="empty-state-text">
-                📚 You haven't borrowed any books yet!
-            </div>
+            <div class="empty-state-text">📚 You haven't borrowed any books yet!</div>
         }
     </div>
 
@@ -247,3 +306,38 @@
         <i class="fa-solid fa-arrow-left"></i>
     </a>
 </div>
+
+@* ── Gracie Rating Modal ─────────────────────────────────────────────────── *@
+@if (showRating)
+{
+    ViewData["RatingLoanId"] = ratingLoanId;
+    ViewData["RatingBookId"] = ratingBookId;
+    ViewData["RatingBookTitle"] = ratingTitle;
+    ViewData["RatingBookCover"] = ratingCover;
+    ViewData["RatingPrompt"] = ratingPrompt;
+    ViewData["RatingContext"] = ratingCtx;
+    @await Html.PartialAsync("~/Views/Shared/Student/_GracieRatingModal.cshtml")
+}
+
+@section Scripts {
+    <script>
+        function openRatingModal() {
+            const bd = document.getElementById('ratingBackdrop');
+            if (bd) { bd.style.display = 'flex'; sessionStorage.removeItem('ratingSkipped_@ratingLoanId'); }
+        }
+        // Auto-show modal 1.2s after page load (if not skipped this session)
+        @if (showRating)
+        {
+                <text>
+                window.addEventListener('DOMContentLoaded', function () {
+                    if (!sessionStorage.getItem('ratingSkipped_@ratingLoanId')) {
+                        setTimeout(() => {
+                            const bd = document.getElementById('ratingBackdrop');
+                            if (bd) bd.style.display = 'flex';
+                        }, 1200);
+                    }
+                });
+                </text>
+        }
+    </script>
+}

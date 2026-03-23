@@ -1,0 +1,324 @@
+﻿@* ─────────────────────────────────────────────────────────────────────────
+   Views/Shared/Student/_GracieRatingModal.cshtml
+   
+   Gracie's "enjoying this?" rating prompt.
+   Shown on MyBooks for:
+     - Active loans (while borrowed)
+     - Recently returned loans (just came back)
+   
+   Required ViewData:
+     ViewData["RatingLoanId"]     – int   loan to rate
+     ViewData["RatingBookId"]     – int   book being rated
+     ViewData["RatingBookTitle"]  – string
+     ViewData["RatingBookCover"]  – string url
+     ViewData["RatingPrompt"]     – string Gracie's personal message
+     ViewData["RatingContext"]    – string "Active" | "Returned"
+   ───────────────────────────────────────────────────────────────────────── *@
+
+@{
+    var loanId = ViewData["RatingLoanId"] as int? ?? 0;
+    var bookId = ViewData["RatingBookId"] as int? ?? 0;
+    var title = ViewData["RatingBookTitle"] as string ?? "this book";
+    var cover = ViewData["RatingBookCover"] as string ?? "/images/book_placeholder.png";
+    var prompt = ViewData["RatingPrompt"] as string ?? "";
+    var ratingCtx = ViewData["RatingContext"] as string ?? "Active";
+    if (string.IsNullOrEmpty(prompt)) return;   // nothing to show
+}
+
+<style>
+    /* ── Backdrop ────────────────────────────────────────────────── */
+    .gracie-rating-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(4px);
+        z-index: 900;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        padding-bottom: 0;
+        animation: backdropIn 0.3s ease;
+    }
+
+    @@keyframes backdropIn {
+        from {
+            opacity: 0
+        }
+
+        to {
+            opacity: 1
+        }
+    }
+
+    /* ── Card ────────────────────────────────────────────────────── */
+    .gracie-rating-card {
+        background: white;
+        border-radius: 28px 28px 0 0;
+        padding: 32px 28px 36px;
+        width: 100%;
+        max-width: 560px;
+        box-shadow: 0 -12px 48px rgba(0, 0, 0, 0.18);
+        animation: slideUp 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+        position: relative;
+    }
+
+    @@keyframes slideUp {
+        from {
+            transform: translateY(100%)
+        }
+
+        to {
+            transform: translateY(0)
+        }
+    }
+
+    .rating-close {
+        position: absolute;
+        top: 16px;
+        right: 20px;
+        background: #f1f5f9;
+        border: none;
+        border-radius: 50%;
+        width: 32px;
+        height: 32px;
+        font-size: 1rem;
+        cursor: pointer;
+        color: #64748b;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.2s;
+    }
+
+        .rating-close:hover {
+            background: #e2e8f0;
+        }
+
+    /* ── Book preview row ────────────────────────────────────────── */
+    .rating-book-row {
+        display: flex;
+        gap: 16px;
+        align-items: flex-start;
+        margin-bottom: 22px;
+    }
+
+    .rating-book-cover {
+        width: 64px;
+        height: 88px;
+        object-fit: cover;
+        border-radius: 10px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        flex-shrink: 0;
+    }
+
+    /* ── Gracie mini avatar + bubble ─────────────────────────────── */
+    .gracie-mini-row {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        margin-bottom: 24px;
+    }
+
+    .gracie-mini-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #f59e0b, #ef4444);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        flex-shrink: 0;
+        box-shadow: 0 3px 10px rgba(245,158,11,0.4);
+        border: 2px solid white;
+    }
+
+    .gracie-mini-bubble {
+        background: #fef9c3;
+        border: 1.5px solid #fde68a;
+        border-radius: 4px 16px 16px 16px;
+        padding: 12px 16px;
+        flex: 1;
+    }
+
+    .gracie-mini-name {
+        font-size: 0.7rem;
+        font-weight: 800;
+        color: #d97706;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        margin-bottom: 4px;
+    }
+
+    .gracie-mini-text {
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: #78350f;
+        line-height: 1.6;
+        margin: 0;
+    }
+
+    /* ── Rating helper line ──────────────────────────────────────── */
+    .rating-helper {
+        font-size: 0.8rem;
+        color: #94a3b8;
+        font-weight: 600;
+        text-align: center;
+        margin-bottom: 14px;
+    }
+
+    /* ── Rating buttons ──────────────────────────────────────────── */
+    .rating-buttons {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 10px;
+        margin-bottom: 16px;
+    }
+
+    .rating-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: 16px 8px;
+        border-radius: 18px;
+        border: 2.5px solid transparent;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-decoration: none;
+        font-weight: 800;
+        font-size: 0.8rem;
+    }
+
+    .rating-btn-emoji {
+        font-size: 1.8rem;
+        display: block;
+    }
+
+    .rating-btn-notforme {
+        background: #fff1f2;
+        border-color: #fecaca;
+        color: #991b1b;
+    }
+
+        .rating-btn-notforme:hover {
+            background: #ffe4e6;
+            border-color: #f87171;
+            transform: translateY(-3px);
+            box-shadow: 0 6px 16px rgba(239,68,68,0.2);
+            color: #991b1b;
+        }
+
+    .rating-btn-like {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+        color: #166534;
+    }
+
+        .rating-btn-like:hover {
+            background: #dcfce7;
+            border-color: #86efac;
+            transform: translateY(-3px);
+            box-shadow: 0 6px 16px rgba(34,197,94,0.2);
+            color: #166534;
+        }
+
+    .rating-btn-love {
+        background: #fdf2f8;
+        border-color: #f5d0fe;
+        color: #701a75;
+    }
+
+        .rating-btn-love:hover {
+            background: #fce7f3;
+            border-color: #e879f9;
+            transform: translateY(-3px);
+            box-shadow: 0 6px 16px rgba(217,70,239,0.2);
+            color: #701a75;
+        }
+
+    /* ── Maybe later link ────────────────────────────────────────── */
+    .rating-skip {
+        display: block;
+        text-align: center;
+        font-size: 0.8rem;
+        color: #94a3b8;
+        font-weight: 600;
+        cursor: pointer;
+        transition: color 0.2s;
+        background: none;
+        border: none;
+        width: 100%;
+        padding: 6px;
+    }
+
+        .rating-skip:hover {
+            color: #64748b;
+        }
+</style>
+
+<div class="gracie-rating-backdrop" id="ratingBackdrop">
+    <div class="gracie-rating-card">
+        <button class="rating-close" onclick="closeRatingModal()">✕</button>
+
+        <!-- Book preview -->
+        <div class="rating-book-row">
+            <img class="rating-book-cover"
+                 src="@cover" alt="@title"
+                 onerror="this.src='/images/book_placeholder.png'" />
+            <div>
+                <div style="font-size:0.7rem;font-weight:800;text-transform:uppercase;letter-spacing:0.4px;color:#94a3b8;margin-bottom:4px;">
+                    @(ratingCtx == "Returned" ? "You just returned" : "Currently reading")
+                </div>
+                <div style="font-weight:900;font-size:1rem;color:#1e293b;line-height:1.3;">@title</div>
+            </div>
+        </div>
+
+        <!-- Gracie bubble -->
+        <div class="gracie-mini-row">
+            <div class="gracie-mini-avatar">📚</div>
+            <div class="gracie-mini-bubble">
+                <div class="gracie-mini-name">✦ Gracie · AI Reading Companion</div>
+                <p class="gracie-mini-text">@prompt</p>
+            </div>
+        </div>
+
+        <!-- Helper text -->
+        <p class="rating-helper">
+            Enjoying this? Your rating helps Gracie know if we should recommend more like this.
+        </p>
+
+        <!-- Rating buttons -->
+        <div class="rating-buttons">
+            <a href="@Url.Action("RateBook", "Student", new { loanId, bookId, rating = -1, context = ratingCtx })"
+               class="rating-btn rating-btn-notforme">
+                <span class="rating-btn-emoji">👎</span>
+                Not for me
+            </a>
+            <a href="@Url.Action("RateBook", "Student", new { loanId, bookId, rating = 1, context = ratingCtx })"
+               class="rating-btn rating-btn-like">
+                <span class="rating-btn-emoji">👍</span>
+                I like this
+            </a>
+            <a href="@Url.Action("RateBook", "Student", new { loanId, bookId, rating = 2, context = ratingCtx })"
+               class="rating-btn rating-btn-love">
+                <span class="rating-btn-emoji">❤️</span>
+                I love this
+            </a>
+        </div>
+
+        <button class="rating-skip" onclick="closeRatingModal()">Maybe later — remind me next time</button>
+    </div>
+</div>
+
+<script>
+    function closeRatingModal() {
+        document.getElementById('ratingBackdrop').style.display = 'none';
+        // Remember skip for this session so it doesn't reappear on refresh
+        sessionStorage.setItem('ratingSkipped_@loanId', '1');
+    }
+    // Auto-skip if already dismissed this session
+    if (sessionStorage.getItem('ratingSkipped_@loanId')) {
+        document.getElementById('ratingBackdrop').style.display = 'none';
+    }
+</script>

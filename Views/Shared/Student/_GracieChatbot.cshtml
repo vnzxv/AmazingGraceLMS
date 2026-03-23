@@ -1,0 +1,810 @@
+﻿@* ─────────────────────────────────────────────────────────────────────────
+   Views/Shared/Student/_GracieChatbot.cshtml
+
+   Floating Gracie chatbot widget — included once in _StudentLayout.cshtml
+   just before </body>.
+
+   Features:
+   • Floating avatar button (bottom-right) that bounces to grab attention
+   • Slide-up chat panel with bubbles, typing indicator, timestamps
+   • Personalized opening message using student's first name
+   • Quick-reply chips for recommendations, ratings, and fun facts
+   • Calls back to StudentController actions via fetch (no page reload)
+   • Kid-friendly tone, emoji-heavy, animated
+   ───────────────────────────────────────────────────────────────────────── *@
+
+@{
+    var studentName = User.Identity?.Name?.Split('@')[0] ?? "there";
+    // Capitalise first letter
+    studentName = char.ToUpper(studentName[0]) + studentName.Substring(1);
+}
+
+<style>
+    /* ── Floating trigger button ──────────────────────────────────────────── */
+    .gracie-fab {
+        position: fixed;
+        bottom: 28px;
+        right: 28px;
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+        border: none;
+        cursor: pointer;
+        z-index: 1100;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 28px;
+        box-shadow: 0 6px 24px rgba(245,158,11,0.5);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        animation: gracieBounceFab 2.5s ease-in-out 2s 3;
+    }
+
+        .gracie-fab:hover {
+            transform: scale(1.1);
+            box-shadow: 0 8px 32px rgba(245,158,11,0.6);
+        }
+
+        .gracie-fab.open {
+            animation: none;
+            transform: scale(1.05);
+        }
+
+    @@keyframes gracieBounceFab {
+        0%, 100% {
+            transform: translateY(0);
+        }
+
+        30% {
+            transform: translateY(-10px);
+        }
+
+        60% {
+            transform: translateY(-5px);
+        }
+    }
+
+    /* ── Notification dot ────────────────────────────────────────────────── */
+    .gracie-fab-dot {
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        width: 14px;
+        height: 14px;
+        background: #22c55e;
+        border-radius: 50%;
+        border: 2px solid white;
+        animation: gracePulse 1.8s ease-in-out infinite;
+    }
+
+    @@keyframes gracePulse {
+        0%, 100% {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        50% {
+            opacity: .6;
+            transform: scale(1.2);
+        }
+    }
+
+    /* ── Chat panel ──────────────────────────────────────────────────────── */
+    .gracie-chat-panel {
+        position: fixed;
+        bottom: 108px;
+        right: 28px;
+        width: 340px;
+        max-height: 520px;
+        background: white;
+        border-radius: 24px;
+        box-shadow: 0 16px 60px rgba(0,0,0,0.18);
+        z-index: 1099;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        transform: scale(0.85) translateY(20px);
+        transform-origin: bottom right;
+        opacity: 0;
+        pointer-events: none;
+        transition: transform 0.3s cubic-bezier(0.25,1,0.5,1), opacity 0.3s ease;
+    }
+
+        .gracie-chat-panel.open {
+            transform: scale(1) translateY(0);
+            opacity: 1;
+            pointer-events: all;
+        }
+
+    /* ── Chat header ─────────────────────────────────────────────────────── */
+    .gracie-chat-header {
+        background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+        padding: 16px 18px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-shrink: 0;
+    }
+
+    .gracie-chat-avatar {
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.25);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        border: 2px solid rgba(255,255,255,0.4);
+        flex-shrink: 0;
+    }
+
+    .gracie-chat-header-info {
+        flex: 1;
+    }
+
+    .gracie-chat-name {
+        font-weight: 900;
+        color: white;
+        font-size: 0.95rem;
+    }
+
+    .gracie-chat-status {
+        font-size: 0.72rem;
+        color: rgba(255,255,255,0.85);
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .gracie-status-dot {
+        width: 7px;
+        height: 7px;
+        background: #86efac;
+        border-radius: 50%;
+        display: inline-block;
+    }
+
+    .gracie-chat-close {
+        background: rgba(255,255,255,0.2);
+        border: none;
+        border-radius: 50%;
+        width: 30px;
+        height: 30px;
+        color: white;
+        font-size: 1rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.2s;
+    }
+
+        .gracie-chat-close:hover {
+            background: rgba(255,255,255,0.35);
+        }
+
+    /* ── Messages area ───────────────────────────────────────────────────── */
+    .gracie-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 16px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        background: #fafafa;
+    }
+
+        .gracie-messages::-webkit-scrollbar {
+            width: 3px;
+        }
+
+        .gracie-messages::-webkit-scrollbar-thumb {
+            background: rgba(245,158,11,0.3);
+            border-radius: 3px;
+        }
+
+    /* ── Bubble ──────────────────────────────────────────────────────────── */
+    .gracie-bubble-row {
+        display: flex;
+        align-items: flex-end;
+        gap: 7px;
+        animation: bubbleIn 0.3s ease;
+    }
+
+    @@keyframes bubbleIn {
+        from {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .gracie-bubble-row.user {
+        flex-direction: row-reverse;
+    }
+
+    .bubble-avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: linear-gradient(135deg,#f59e0b,#ef4444);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        flex-shrink: 0;
+    }
+
+    .bubble {
+        max-width: 78%;
+        padding: 10px 14px;
+        border-radius: 18px;
+        font-size: 0.84rem;
+        line-height: 1.55;
+        font-weight: 500;
+    }
+
+    .bubble-gracie {
+        background: white;
+        color: #1e293b;
+        border-radius: 4px 18px 18px 18px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    }
+
+    .bubble-user {
+        background: linear-gradient(135deg, #f59e0b, #ef4444);
+        color: white;
+        border-radius: 18px 18px 4px 18px;
+    }
+
+    .bubble-time {
+        font-size: 0.65rem;
+        color: #94a3b8;
+        margin-top: 3px;
+        text-align: right;
+    }
+
+    /* ── Typing indicator ────────────────────────────────────────────────── */
+    .gracie-typing {
+        display: flex;
+        align-items: flex-end;
+        gap: 7px;
+    }
+
+    .typing-dots {
+        background: white;
+        border-radius: 4px 18px 18px 18px;
+        padding: 12px 16px;
+        display: flex;
+        gap: 4px;
+        align-items: center;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    }
+
+    .typing-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #f59e0b;
+        animation: typingBounce 1.2s ease-in-out infinite;
+    }
+
+        .typing-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+    @@keyframes typingBounce {
+        0%, 80%, 100% {
+            transform: translateY(0);
+        }
+
+        40% {
+            transform: translateY(-6px);
+        }
+    }
+
+    /* ── Quick replies ───────────────────────────────────────────────────── */
+    .gracie-quick-replies {
+        padding: 10px 14px;
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+        background: #fafafa;
+        border-top: 1px solid #f1f5f9;
+        flex-shrink: 0;
+    }
+
+    .quick-reply-chip {
+        padding: 7px 13px;
+        border-radius: 99px;
+        border: 1.5px solid #fde68a;
+        background: #fffbeb;
+        color: #92400e;
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.18s;
+        white-space: nowrap;
+    }
+
+        .quick-reply-chip:hover {
+            background: #f59e0b;
+            color: white;
+            border-color: #f59e0b;
+            transform: translateY(-2px);
+        }
+
+    /* ── Input row ───────────────────────────────────────────────────────── */
+    .gracie-input-row {
+        display: flex;
+        gap: 8px;
+        padding: 12px 14px;
+        border-top: 1px solid #f1f5f9;
+        flex-shrink: 0;
+        background: white;
+    }
+
+    .gracie-input {
+        flex: 1;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 99px;
+        padding: 9px 16px;
+        font-size: 0.83rem;
+        outline: none;
+        font-family: inherit;
+        transition: border-color 0.2s;
+    }
+
+        .gracie-input:focus {
+            border-color: #f59e0b;
+        }
+
+    .gracie-send-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: linear-gradient(135deg,#f59e0b,#ef4444);
+        border: none;
+        color: white;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        flex-shrink: 0;
+        transition: transform 0.2s;
+    }
+
+        .gracie-send-btn:hover {
+            transform: scale(1.1);
+        }
+
+    /* ── Book mini card inside chat ──────────────────────────────────────── */
+    .chat-book-card {
+        background: #f8fafc;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 10px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        text-decoration: none;
+        transition: all 0.2s;
+        margin-top: 6px;
+    }
+
+        .chat-book-card:hover {
+            border-color: #f59e0b;
+            background: #fffbeb;
+            transform: translateY(-2px);
+        }
+
+        .chat-book-card img {
+            width: 40px;
+            height: 55px;
+            object-fit: cover;
+            border-radius: 7px;
+            flex-shrink: 0;
+        }
+
+    .chat-book-title {
+        font-weight: 700;
+        color: #1e293b;
+        font-size: 0.78rem;
+        line-height: 1.3;
+    }
+
+    .chat-book-author {
+        font-size: 0.68rem;
+        color: #64748b;
+        margin-top: 2px;
+    }
+
+    .chat-book-borrow {
+        font-size: 0.7rem;
+        font-weight: 800;
+        color: #f59e0b;
+        margin-top: 4px;
+    }
+</style>
+
+<!-- ── Floating trigger button ── -->
+<button class="gracie-fab" id="gracieFab" onclick="toggleGracie()" aria-label="Chat with Gracie">
+    <span id="gracieEmoji">📚</span>
+    <div class="gracie-fab-dot" id="gracieDot"></div>
+</button>
+
+<!-- ── Chat panel ── -->
+<div class="gracie-chat-panel" id="gracieChatPanel">
+
+    <!-- Header -->
+    <div class="gracie-chat-header">
+        <div class="gracie-chat-avatar">📚</div>
+        <div class="gracie-chat-header-info">
+            <div class="gracie-chat-name">Gracie</div>
+            <div class="gracie-chat-status">
+                <span class="gracie-status-dot"></span>
+                AI Reading Companion · Online
+            </div>
+        </div>
+        <button class="gracie-chat-close" onclick="toggleGracie()">✕</button>
+    </div>
+
+    <!-- Messages -->
+    <div class="gracie-messages" id="gracieMessages"></div>
+
+    <!-- Quick replies -->
+    <div class="gracie-quick-replies" id="gracieQuickReplies">
+        <button class="quick-reply-chip" onclick="quickReply('recommend')">📚 Recommend me something!</button>
+        <button class="quick-reply-chip" onclick="quickReply('popular')">🔥 What's popular?</button>
+        <button class="quick-reply-chip" onclick="quickReply('new')">🆕 Any new books?</button>
+        <button class="quick-reply-chip" onclick="quickReply('fun')">🎲 Surprise me!</button>
+    </div>
+
+    <!-- Input -->
+    <div class="gracie-input-row">
+        <input class="gracie-input" id="gracieInput"
+               placeholder="Ask Gracie anything..."
+               onkeydown="if(event.key==='Enter') sendMessage()" />
+        <button class="gracie-send-btn" onclick="sendMessage()">➤</button>
+    </div>
+</div>
+
+<script>
+    // ── State ──────────────────────────────────────────────────────────────────
+    const STUDENT_NAME = '@Html.Raw(studentName)';
+    let chatOpen    = false;
+    let hasGreeted  = false;
+    let isTyping    = false;
+    const msgQueue  = [];
+
+    // ── Toggle panel ───────────────────────────────────────────────────────────
+    function toggleGracie() {
+        chatOpen = !chatOpen;
+        const panel = document.getElementById('gracieChatPanel');
+        const fab   = document.getElementById('gracieFab');
+        const dot   = document.getElementById('gracieDot');
+        const emoji = document.getElementById('gracieEmoji');
+
+        panel.classList.toggle('open', chatOpen);
+        fab.classList.toggle('open', chatOpen);
+        dot.style.display   = chatOpen ? 'none' : 'block';
+        emoji.textContent   = chatOpen ? '✕' : '📚';
+
+        if (chatOpen && !hasGreeted) {
+            hasGreeted = true;
+            setTimeout(() => gracieGreet(), 400);
+        }
+        if (chatOpen) scrollToBottom();
+    }
+
+    // ── Gracie opening greeting ────────────────────────────────────────────────
+    function gracieGreet() {
+        const greetings = [
+            `Hey hey, ${STUDENT_NAME}! 👋 I'm Gracie, your personal book buddy! I know EVERYTHING about the books in this library 😄 What are you in the mood for today?`,
+            `Ooh, ${STUDENT_NAME} is here! 🎉 I've been waiting! I'm Gracie — think of me as your bookworm best friend. Ready to find your next favourite read? 📚`,
+            `Hi ${STUDENT_NAME}! ✨ I'm Gracie! I've already been peeking at your reading history and I have SO many ideas for you. Want to hear them? 👀`
+        ];
+        showTyping(1200, greetings[Math.floor(Math.random() * greetings.length)]);
+    }
+
+    // ── Add message bubble ─────────────────────────────────────────────────────
+    function addMessage(text, sender = 'gracie', html = null) {
+        const msgs = document.getElementById('gracieMessages');
+        const now  = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+
+        const row = document.createElement('div');
+        row.className = `gracie-bubble-row ${sender === 'user' ? 'user' : ''}`;
+
+        if (sender === 'gracie') {
+            row.innerHTML = `
+                <div class="bubble-avatar">📚</div>
+                <div>
+                    <div class="bubble bubble-gracie">${html || escHtml(text)}</div>
+                    <div class="bubble-time">${now}</div>
+                </div>`;
+        } else {
+            row.innerHTML = `
+                <div>
+                    <div class="bubble bubble-user">${escHtml(text)}</div>
+                    <div class="bubble-time" style="text-align:right">${now}</div>
+                </div>`;
+        }
+
+        msgs.appendChild(row);
+        scrollToBottom();
+    }
+
+    // ── Typing indicator ───────────────────────────────────────────────────────
+    function showTyping(delay, thenSay, html = null) {
+        if (isTyping) { msgQueue.push({delay, thenSay, html}); return; }
+        isTyping = true;
+
+        const msgs = document.getElementById('gracieMessages');
+        const typingRow = document.createElement('div');
+        typingRow.className = 'gracie-typing';
+        typingRow.id = 'gracieTypingRow';
+        typingRow.innerHTML = `
+            <div class="bubble-avatar">📚</div>
+            <div class="typing-dots">
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+            </div>`;
+        msgs.appendChild(typingRow);
+        scrollToBottom();
+
+        setTimeout(() => {
+            const tr = document.getElementById('gracieTypingRow');
+            if (tr) tr.remove();
+            addMessage(thenSay, 'gracie', html);
+            isTyping = false;
+            if (msgQueue.length) {
+                const next = msgQueue.shift();
+                showTyping(next.delay, next.thenSay, next.html);
+            }
+        }, delay);
+    }
+
+    // ── Quick reply chips ──────────────────────────────────────────────────────
+    function quickReply(type) {
+        // Show user bubble first
+        const labels = {
+            recommend: '📚 Recommend me something!',
+            popular:   '🔥 What\'s popular?',
+            new:       '🆕 Any new books?',
+            fun:       '🎲 Surprise me!'
+        };
+        addMessage(labels[type], 'user');
+
+        // Hide chips while responding
+        document.getElementById('gracieQuickReplies').style.display = 'none';
+
+        const responses = {
+            recommend: [
+                `Ooh great choice, ${STUDENT_NAME}! 🎯 Let me pull up my picks just for you...`,
+                `I thought you'd never ask, ${STUDENT_NAME}! 😄 Based on what you've been reading, here's what I think you'll LOVE:`
+            ],
+            popular:   [
+                `Everyone's talking about these right now, ${STUDENT_NAME}! 🔥 Let me show you what's hot in the library...`,
+                `The most borrowed books? I've got the tea, ${STUDENT_NAME}! ☕ Heading to the recommendations page for you!`
+            ],
+            new:       [
+                `Fresh off the shelf, ${STUDENT_NAME}! 🆕✨ The newest additions are right this way...`,
+                `Oh there are some AMAZING new arrivals, ${STUDENT_NAME}! 😍 Come see what just landed in the library!`
+            ],
+            fun:       [
+                `Ooh a SURPRISE?! This is my favourite! 🎲🎉 Okay okay closing my eyes and picking...`,
+                `Random pick incoming, ${STUDENT_NAME}! 🎲 Trust Gracie on this one...`
+            ]
+        };
+
+        const picks = responses[type];
+        const msg   = picks[Math.floor(Math.random() * picks.length)];
+
+        setTimeout(() => showTyping(1000, msg), 300);
+
+        // After message, fetch real data or show link
+        setTimeout(async () => {
+            if (type === 'recommend') {
+                const html = `Head over to your <a href="/Student/Recommended?context=ForYou" style="color:#f59e0b;font-weight:800;">Recommendations page</a> — I've already set up your personalised rows! ⭐`;
+                showTyping(800, html, html);
+
+            } else if (type === 'popular') {
+                // ── Fetch REAL popular books from the library ─────────────────
+                showTyping(600, 'Hold on, let me check what everyone\'s been reading lately... 👀');
+                try {
+                    const res  = await fetch('/Student/ChatPopular');
+                    const data = await res.json();
+                    if (data && data.length > 0) {
+                        const intro = `Here are the most borrowed books across the WHOLE library right now, ${STUDENT_NAME}! These are what other readers can't stop picking up 🔥`;
+                        showTyping(1200, intro, intro);
+                        setTimeout(() => {
+                            const cards = data.map(b => `
+                                <a href="/Student/Details/${b.bookId}" class="chat-book-card">
+                                    <img src="${b.coverUrl || '/images/book_placeholder.png'}"
+                                         onerror="this.src='/images/book_placeholder.png'" />
+                                    <div>
+                                        <div class="chat-book-title">${b.title}</div>
+                                        <div class="chat-book-author">${b.author || ''}</div>
+                                        <div class="chat-book-borrow">📖 Borrowed ${b.borrowCount} time${b.borrowCount !== 1 ? 's' : ''}</div>
+                                    </div>
+                                </a>`).join('');
+                            showTyping(400, cards, cards);
+                        }, 1800);
+                    } else {
+                        const html = `Not enough borrow data yet — but check the <a href="/Student/Recommended" style="color:#f59e0b;font-weight:800;">Recommendations page</a> and you'll find great picks there! 📚`;
+                        showTyping(900, html, html);
+                    }
+                } catch {
+                    const html = `Oops, I couldn't load that right now! 😅 Check the <a href="/Student/Recommended" style="color:#f59e0b;font-weight:800;">Recommendations page</a> instead — the 📖 Many Readers Love This row has the real scoop!`;
+                    showTyping(900, html, html);
+                }
+
+            } else if (type === 'new') {
+                // ── Fetch REAL recently added books ───────────────────────────
+                showTyping(600, 'Let me check what just arrived in the library! 🆕');
+                try {
+                    const res  = await fetch('/Student/ChatRecent');
+                    const data = await res.json();
+                    if (data && data.length > 0) {
+                        const intro = `Fresh off the shelf! 🎉 These are the newest books the library just got, ${STUDENT_NAME}. You'd be one of the first to read them!`;
+                        showTyping(1200, intro, intro);
+                        setTimeout(() => {
+                            const cards = data.map(b => `
+                                <a href="/Student/Details/${b.bookId}" class="chat-book-card">
+                                    <img src="${b.coverUrl || '/images/book_placeholder.png'}"
+                                         onerror="this.src='/images/book_placeholder.png'" />
+                                    <div>
+                                        <div class="chat-book-title">${b.title}</div>
+                                        <div class="chat-book-author">${b.author || ''}</div>
+                                        <div class="chat-book-borrow">🆕 Just added</div>
+                                    </div>
+                                </a>`).join('');
+                            showTyping(400, cards, cards);
+                        }, 1800);
+                    } else {
+                        const html = `No new books yet — but there are still amazing reads waiting for you on the <a href="/Student/Recommended" style="color:#f59e0b;font-weight:800;">Recommendations page</a>! 📚`;
+                        showTyping(900, html, html);
+                    }
+                } catch {
+                    const html = `Couldn't load new arrivals right now 😅 Swing by your <a href="/Student/Recommended" style="color:#f59e0b;font-weight:800;">🆕 Recently Added</a> row — it's all there!`;
+                    showTyping(900, html, html);
+                }
+
+            } else {
+                // ── Surprise: random fun fact ─────────────────────────────────
+                const funFacts = [
+                    `Did you know the longest novel ever written has over 9 million words?! 😱 Your recommended page has something a little shorter waiting for you! 😄`,
+                    `Fun fact: the smell of old books is called "bibliosmia" and scientists say it actually makes people happy! 🤓 Speaking of happy — I picked something great for you on your recommendations page!`,
+                    `Harry Potter was rejected by 12 publishers before it got published! 🧙 Goes to show — never give up! Now go check your <a href="/Student/Recommended" style="color:#f59e0b;font-weight:800;">recommendations page</a> for your next adventure!`,
+                    `The world record for fastest reader is 25,000 words per minute! 🤯 At that speed they'd finish your whole library in one afternoon. What are you waiting for, ${STUDENT_NAME}? 😄`,
+                    `Cleopatra lived closer in time to the Moon landing than to the building of the Great Pyramid! 🏛️🚀 History books hit different after that one! Check your <a href="/Student/Recommended" style="color:#f59e0b;font-weight:800;">recommendations</a> for some great history picks!`
+                ];
+                const fact = funFacts[Math.floor(Math.random() * funFacts.length)];
+                showTyping(900, fact, fact);
+            }
+
+            setTimeout(() => {
+                document.getElementById('gracieQuickReplies').style.display = 'flex';
+            }, 3800);
+        }, 2200);
+    }
+
+    // ── Free-text input ────────────────────────────────────────────────────────
+    function sendMessage() {
+        const input = document.getElementById('gracieInput');
+        const text  = input.value.trim();
+        if (!text) return;
+        input.value = '';
+
+        addMessage(text, 'user');
+        document.getElementById('gracieQuickReplies').style.display = 'none';
+
+        // Keyword matching for common questions
+        const lower = text.toLowerCase();
+
+        // For responses containing HTML links, we pass the same string
+        // as BOTH the text and html arguments so addMessage renders them properly.
+        let response;
+        if (lower.includes('hello') || lower.includes('hi'))
+            response = `Hey ${STUDENT_NAME}! 👋 Great to see you! What can Gracie help you find today? 📚`;
+        else if (lower.includes('popular') || lower.includes('trending') || lower.includes('everyone')) {
+            // Trigger the real popular fetch exactly like the quick reply chip
+            addMessage(text.trim() ? text : '🔥 What\'s popular?', 'user');
+            document.getElementById('gracieQuickReplies').style.display = 'none';
+            showTyping(600, `Let me check what everyone\'s been reading lately... 👀`);
+            fetch('/Student/ChatPopular').then(r => r.json()).then(data => {
+                if (data && data.length > 0) {
+                    const intro = `Here's what other readers in the library can't stop borrowing right now, ${STUDENT_NAME}! Real borrow counts, no guessing! 🔥`;
+                    showTyping(1200, intro, intro);
+                    setTimeout(() => {
+                        const cards = data.map(b => `
+                            <a href="/Student/Details/${b.bookId}" class="chat-book-card">
+                                <img src="${b.coverUrl || '/images/book_placeholder.png'}" onerror="this.src='/images/book_placeholder.png'" />
+                                <div>
+                                    <div class="chat-book-title">${b.title}</div>
+                                    <div class="chat-book-author">${b.author || ''}</div>
+                                    <div class="chat-book-borrow">📖 Borrowed ${b.borrowCount} time${b.borrowCount !== 1 ? 's' : ''}</div>
+                                </div>
+                            </a>`).join('');
+                        showTyping(400, cards, cards);
+                    }, 1800);
+                } else {
+                    const html = `Not enough borrow data yet — check <a href="/Student/Recommended" style="color:#f59e0b;font-weight:800;">Recommendations</a> for great picks! 📚`;
+                    showTyping(900, html, html);
+                }
+            }).catch(() => {
+                const html = `Oops! 😅 Check the <a href="/Student/Recommended" style="color:#f59e0b;font-weight:800;">📖 Many Readers Love This</a> row on your Recommendations page!`;
+                showTyping(900, html, html);
+            }).finally(() => {
+                setTimeout(() => { document.getElementById('gracieQuickReplies').style.display = 'flex'; }, 4000);
+            });
+            return; // early return — fetch handles the rest
+        }
+        else if (lower.includes('recommend') || lower.includes('suggest') || lower.includes('what should'))
+            response = `Ooh let me think... 🤔💭 Based on your reading history, I'd head straight to your <a href="/Student/Recommended" style="color:#f59e0b;font-weight:800;">Recommendations page</a>! I set up 5 rows just for you! ⭐`;
+        else if (lower.includes('new') || lower.includes('recent') || lower.includes('latest') || lower.includes('just arrived'))
+            response = `Fresh books just dropped! 🆕 Check the <a href="/Student/Recommended" style="color:#f59e0b;font-weight:800;">Recently Added</a> row on your Recommendations page!`;
+        else if (lower.includes('borrow') || lower.includes('my book') || lower.includes('return'))
+            response = `Want to check your borrowed books? Head to <a href="/Student/MyBooks" style="color:#f59e0b;font-weight:800;">My Books</a> — and don't forget to rate what you've read so I can get smarter! 💛`;
+        else if (lower.includes('history') || lower.includes('read before') || lower.includes('past'))
+            response = `Your full reading history is on <a href="/Student/MyBooks" style="color:#f59e0b;font-weight:800;">My Books</a>! You've been busy, ${STUDENT_NAME}! 📚✨`;
+        else if (lower.includes('thank'))
+            response = `Aww you're so welcome, ${STUDENT_NAME}! 🥰 That's what I'm here for! Happy reading! 📖✨`;
+        else if (lower.includes('good') || lower.includes('great') || lower.includes('love') || lower.includes('amazing'))
+            response = `Yay!! 🎉 That makes me SO happy to hear, ${STUDENT_NAME}! Keep reading and I'll keep finding you amazing books! 💛`;
+        else if (lower.includes('boring') || lower.includes('don\'t like') || lower.includes('not good'))
+            response = `Oh no! 😟 Hit the 👎 button on any book you don't like and I'll learn fast! The more you tell me, the better my picks get! 🎯`;
+        else if (lower.includes('help') || lower.includes('how') || lower.includes('what can'))
+            response = `I can do SO much, ${STUDENT_NAME}! 🙌 I can recommend books, tell you what's popular, find new arrivals, or just chat! Try the quick buttons below or just ask me anything! 📚`;
+        else if (lower.includes('who are you') || lower.includes('what are you'))
+            response = `I'm Gracie — your AI reading companion at Amazing Grace Library! 🌟 I study your reading history and use it to find books YOU will actually love. Pretty cool right? 😄`;
+        else {
+            const fallbacks = [
+                `Hmm, I'm still learning but I'll try my best! 🤓 Maybe check out your <a href="/Student/Recommended" style="color:#f59e0b;font-weight:800;">Recommendations</a> while I think about it? 😄`,
+                `Ooh that's a tricky one, ${STUDENT_NAME}! 🤔 Tell me more — or try one of the quick buttons below and I'll find something great for you!`,
+                `I heard you and I'm thinking... 💭 You know what, just check your <a href="/Student/Recommended" style="color:#f59e0b;font-weight:800;">Recommendations page</a> — I promise something good is waiting there! 📚`
+            ];
+            response = fallbacks[Math.floor(Math.random() * fallbacks.length)];
+        }
+
+        // Pass response as BOTH args so HTML tags render instead of showing as text
+        const delay = Math.min(800 + text.length * 20, 1800);
+        setTimeout(() => {
+            showTyping(delay, response, response);
+            setTimeout(() => {
+                document.getElementById('gracieQuickReplies').style.display = 'flex';
+            }, delay + 500);
+        }, 200);
+    }
+
+    // ── Helpers ────────────────────────────────────────────────────────────────
+    function scrollToBottom() {
+        const msgs = document.getElementById('gracieMessages');
+        setTimeout(() => msgs.scrollTop = msgs.scrollHeight, 50);
+    }
+    function escHtml(t) {
+        return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    // ── Auto-open with greeting after 3s on first visit ──────────────────────
+    window.addEventListener('DOMContentLoaded', () => {
+        if (!sessionStorage.getItem('gracieOpened')) {
+            setTimeout(() => {
+                sessionStorage.setItem('gracieOpened', '1');
+                toggleGracie();
+            }, 3000);
+        }
+    });
+</script>

@@ -264,6 +264,50 @@ namespace AmazingGraceMVC.Migrations
                     b.ToTable("Books");
                 });
 
+            modelBuilder.Entity("AmazingGraceMVC.Models.Entities.BookRating", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BookId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("GraciePrompt")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)");
+
+                    b.Property<int>("LoanId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("RatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RatingValue")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookId");
+
+                    b.HasIndex("LoanId");
+
+                    b.HasIndex("UserId", "BookId");
+
+                    b.HasIndex("UserId", "LoanId")
+                        .IsUnique();
+
+                    b.ToTable("BookRatings");
+                });
+
             modelBuilder.Entity("AmazingGraceMVC.Models.Entities.BookScore", b =>
                 {
                     b.Property<int>("Id")
@@ -366,6 +410,54 @@ namespace AmazingGraceMVC.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("Loans");
+                });
+
+            modelBuilder.Entity("AmazingGraceMVC.Models.Entities.RecommendationTransaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BookId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GracieMessage")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("RecommendationContext")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<float>("ScoreAtRecommendation")
+                        .HasColumnType("real");
+
+                    b.Property<string>("TransactionType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookId");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.HasIndex("UserId", "TransactionType");
+
+                    b.ToTable("RecommendationTransactions");
                 });
 
             modelBuilder.Entity("AmazingGraceMVC.Models.Entities.SystemParameters", b =>
@@ -589,6 +681,25 @@ namespace AmazingGraceMVC.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("AmazingGraceMVC.Models.Entities.BookRating", b =>
+                {
+                    b.HasOne("AmazingGraceMVC.Models.Entities.Book", "Book")
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("AmazingGraceMVC.Models.Entities.Loan", "Loan")
+                        .WithMany()
+                        .HasForeignKey("LoanId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Book");
+
+                    b.Navigation("Loan");
+                });
+
             modelBuilder.Entity("AmazingGraceMVC.Models.Entities.BookScore", b =>
                 {
                     b.HasOne("AmazingGraceMVC.Models.Entities.Book", "Book")
@@ -628,6 +739,17 @@ namespace AmazingGraceMVC.Migrations
                     b.Navigation("Book");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("AmazingGraceMVC.Models.Entities.RecommendationTransaction", b =>
+                {
+                    b.HasOne("AmazingGraceMVC.Models.Entities.Book", "Book")
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Book");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

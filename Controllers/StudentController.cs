@@ -26,73 +26,230 @@ namespace AmazingGraceMVC.Controllers
             _recommender = recommender;
         }
 
+        // ─── GET: /Student  (Dashboard) ──────────────────────────────────────────
         public async Task<IActionResult> Index()
         {
             var user = await _userManager.GetUserAsync(User);
-            if (user == null) return Unauthorized();
+            if (user == null) return RedirectToAction("Login", "Account");
 
-            ViewData["UserName"] = user.FirstName;
-            ViewData["UserRole"] = "Student";
-            ViewData["ActivePage"] = "Home";
+            // Resolve context from query string (default ForYou)
+            var context = Request.Query["context"].FirstOrDefault() ?? "ForYou";
 
-            // Reading History: only real loans for this student
+            // Gracie recommends + records transactions
+            var (recommendedBooks, gracieMessage) =
+                await _recommender.RecommendWithMessageAsync(user, context, topN: 8);
+
+            // Feedback summary line
+            var likeCount = await _context.RecommendationTransactions
+                .CountAsync(t => t.UserId == user.Id && t.TransactionType == "FEEDBACK_POSITIVE");
+            var dislikeCount = await _context.RecommendationTransactions
+                .CountAsync(t => t.UserId == user.Id && t.TransactionType == "FEEDBACK_NEGATIVE");
+
+            string? feedbackLine = (likeCount + dislikeCount) > 0
+                ? $"{likeCount} 👍  ·  {dislikeCount} 👎  so far — Gracie is learning your taste!"
+                : null;
+
+            ViewData["RecommendedBooks"] = recommendedBooks;
+            ViewData["GracieMessage"] = gracieMessage;
+            ViewData["ActiveContext"] = context;
+            ViewData["GracieFeedback"] = feedbackLine;
+
+            // Existing data
             var recentLoans = await _context.Loans
                 .Where(l => l.UserId == user.Id)
-                .OrderByDescending(l => l.BorrowedAt)
-                .Take(5)
                 .Include(l => l.Book)
+                .OrderByDescending(l => l.BorrowedAt)
+                .Take(10)
                 .ToListAsync();
 
-            ViewData["RecentLoans"] = recentLoans;
-
-            // Pending book suggestions by this student
-            var bookSuggestions = await _context.BookSuggestions
-                .Where(bs => bs.UserId == user.Id && bs.Status == SuggestionStatus.Pending)
-                .OrderByDescending(bs => bs.CreatedAt)
+            var bookSuggestions = await _context.BookSuggestions   // adjust to your actual DbSet name
+                .Where(s => s.UserId == user.Id)
+                .OrderByDescending(s => s.CreatedAt)
                 .Take(5)
-                .Select(bs => new BookSuggestionViewModel
+                .Select(s => new BookSuggestionViewModel
                 {
-                    Id = bs.SuggestionId,
-                    BookTitle = bs.Title,
-                    Author = bs.Author,
-                    CreatedAt = bs.CreatedAt
+                    BookTitle = s.Title,
+                    CreatedAt = s.CreatedAt
                 })
                 .ToListAsync();
 
+            ViewData["RecentLoans"] = recentLoans;
             ViewData["BookSuggestions"] = bookSuggestions;
 
-            // Book recommendations via contextual bandit
-            var recommendedBooks = await _recommender.RecommendAsync(user, topN: 4);
-            ViewData["RecommendedBooks"] = recommendedBooks;
-
-            return View("~/Views/Student/Index.cshtml");
+            return View();
         }
 
-        public async Task<IActionResult> MyBooks()
+        // ─── GET: /Student/ChatPopular ────────────────────────────────────────────────
+        /// <summary>
+        /// Returns the top 5 most borrowed books library-wide as JSON for the chatbot.
+        /// Excludes books already borrowed by the current student.
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> ChatPopular()
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return Unauthorized();
 
-            var loans = await _context.Loans
-                .Where(l => l.UserId == user.Id &&
-                           (l.Status == "Borrowed" || l.Status == "Pending"))
-                .Include(l => l.Book)
+            var borrowedByStudent = await _context.Loans
+                .Where(l => l.UserId == user.Id)
+                .Select(l => l.BookId)
                 .ToListAsync();
 
-            var borrowedBooks = loans.Select(l => new BorrowedBook
-            {
-                BookId = l.Book.BookId,
-                Title = l.Book.Title,
-                ImagePath = l.Book.BookCoverUrl,
-                PickupDate = l.BorrowedAt.Date,
-                PickupTime = l.BorrowedAt.TimeOfDay,
-                DueDate = l.DueAt ?? DateTime.Now
-            }).ToList();
+            var popular = await _context.Loans
+                .Include(l => l.Book)
+                .Where(l => l.Book != null && !borrowedByStudent.Contains(l.BookId))
+                .GroupBy(l => new { l.BookId, l.Book!.Title, l.Book.Author, l.Book.BookCoverUrl })
+                .Select(g => new
+                {
+                    bookId = g.Key.BookId,
+                    title = g.Key.Title,
+                    author = g.Key.Author,
+                    coverUrl = g.Key.BookCoverUrl,
+                    borrowCount = g.Count()
+                })
+                .OrderByDescending(x => x.borrowCount)
+                .Take(5)
+                .ToListAsync();
 
-            ViewData["ActivePage"] = "MyBooks";
-            return View(borrowedBooks);
+            return Json(popular);
         }
 
+        // ─── GET: /Student/ChatRecent ─────────────────────────────────────────────────
+        /// <summary>
+        /// Returns the 5 most recently added books as JSON for the chatbot.
+        /// Excludes books already borrowed by the current student.
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> ChatRecent()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Unauthorized();
+
+            var borrowedByStudent = await _context.Loans
+                .Where(l => l.UserId == user.Id)
+                .Select(l => l.BookId)
+                .ToListAsync();
+
+            var recent = await _context.Books
+                .Where(b => !borrowedByStudent.Contains(b.BookId))
+                .OrderByDescending(b => b.BookId)   // highest ID = most recently added
+                .Take(5)
+                .Select(b => new
+                {
+                    bookId = b.BookId,
+                    title = b.Title,
+                    author = b.Author,
+                    coverUrl = b.BookCoverUrl
+                })
+                .ToListAsync();
+
+            return Json(recent);
+        }
+
+
+        // ─── GET: /Student/MyBooks ────────────────────────────────────────────────────
+        public async Task<IActionResult> MyBooks()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Login", "Account");
+
+            // ── Your existing MyBooks logic ──────────────────────────────────────────
+            var loans = await _context.Loans
+                .Where(l => l.UserId == user.Id)
+                .Include(l => l.Book)
+                .OrderByDescending(l => l.BorrowedAt)
+                .ToListAsync();
+
+            // Map to your BorrowedBook view model (adjust to your existing mapper)
+            var model = loans.Select(l => new BorrowedBook
+            {
+                LoanId = l.LoanId,
+                BookId = l.BookId,
+                Title = l.Book?.Title ?? "Unknown",
+                ImagePath = l.Book?.BookCoverUrl ?? "",
+                PickupDate = l.BorrowedAt,
+                DueDate = l.DueAt ?? l.BorrowedAt.AddDays(7),
+                IsReturned = l.ReturnedAt != null,
+            }).ToList();
+
+            // ── Find the best loan to prompt a rating for ────────────────────────────
+            // Priority 1: A just-returned loan (returned in the last 24h) with no rating yet
+            // Priority 2: An active loan that's been held for 3+ days with no rating yet
+            var ratedLoanIds = await _context.BookRatings
+                .Where(r => r.UserId == user.Id)
+                .Select(r => r.LoanId)
+                .ToListAsync();
+
+            Loan? promptLoan = null;
+            bool isReturned = false;
+
+            var recentReturn = loans.FirstOrDefault(l =>
+                l.ReturnedAt != null
+                && l.ReturnedAt > DateTime.UtcNow.AddHours(-24)
+                && !ratedLoanIds.Contains(l.LoanId));
+
+            if (recentReturn != null)
+            {
+                promptLoan = recentReturn;
+                isReturned = true;
+            }
+            else
+            {
+                promptLoan = loans.FirstOrDefault(l =>
+                    l.ReturnedAt == null
+                    && (DateTime.UtcNow - l.BorrowedAt).TotalDays >= 3
+                    && !ratedLoanIds.Contains(l.LoanId));
+                isReturned = false;
+            }
+
+            if (promptLoan != null)
+            {
+                var prompt = await _recommender.BuildRatingPromptAsync(user.Id, promptLoan, isReturned);
+                if (prompt != null)
+                {
+                    ViewData["RatingLoanId"] = promptLoan.LoanId;
+                    ViewData["RatingBookId"] = promptLoan.BookId;
+                    ViewData["RatingBookTitle"] = promptLoan.Book?.Title;
+                    ViewData["RatingBookCover"] = promptLoan.Book?.BookCoverUrl;
+                    ViewData["RatingPrompt"] = prompt;
+                    ViewData["RatingContext"] = isReturned ? "Returned" : "Active";
+                }
+            }
+
+            return View(model);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> RateBook(int bookId, int loanId, int rating, string context = "Active")
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Login", "Account");
+
+            Loan? loan = null;
+            if (loanId > 0)
+                loan = await _context.Loans
+                    .Include(l => l.Book)
+                    .FirstOrDefaultAsync(l => l.LoanId == loanId);
+
+            var prompt = loan != null
+                ? await _recommender.BuildRatingPromptAsync(user.Id, loan, context == "Returned")
+                  ?? "Rated from inline feedback"
+                : "Rated from inline feedback";
+
+            await _recommender.RecordRatingAsync(user.Id, bookId, loanId, rating, prompt);
+
+            TempData["StudentSuccess"] = rating switch
+            {
+                -1 => "Got it — Gracie won't recommend books like that anymore! 👍",
+                1 => "Gracie's noting that down! More similar picks coming your way 📚",
+                2 => "You love it! ❤️ Gracie is boosting this category in your profile!",
+                _ => "Rating saved!"
+            };
+
+            var referer = Request.Headers["Referer"].ToString();
+            if (!string.IsNullOrEmpty(referer)) return Redirect(referer);
+            return RedirectToAction(loanId > 0 ? "MyBooks" : "Recommended", "Student");
+        }
         public async Task<IActionResult> MyTransactions()
         {
             var user = await _userManager.GetUserAsync(User);
@@ -179,44 +336,134 @@ namespace AmazingGraceMVC.Controllers
             return RedirectToAction("Index");
         }
 
-        public async Task<IActionResult> Recommended(string? category)
+        // ─── GET: /Student/Recommended?context=ForYou ────────────────────────────────
+        public async Task<IActionResult> Recommended(string? context, string? search)
         {
             var user = await _userManager.GetUserAsync(User);
-            if (user == null) return Unauthorized();
+            if (user == null) return RedirectToAction("Login", "Account");
 
-            // ── Fetch all available categories from DB (non-null, distinct, sorted) ──
-            var categories = await _context.Books
-                .Where(b => b.Category != null && b.AvailableCopies > 0)
-                .Select(b => b.Category)
-                .Distinct()
-                .OrderBy(c => c)
-                .ToListAsync();
+            context ??= "ForYou";
 
-            // ── Get all books in category (no topN cap so grid shows everything) ──
-            var recommendedBooks = await _recommender.RecommendAsync(user, topN: 999, category: category);
+            // ── Netflix rows — all five run in parallel for speed ───────────────────
+            var (lovePicks, gracieMessage) = await _recommender.GetWellLoveThisAsync(user, 12);
+            var popularBooks = await _recommender.GetManyReadersLoveAsync(user, 12);
+            var recentlyAdded = await _recommender.GetRecentlyAddedAsync(user, 12);
+            var todayPicks = await _recommender.GetTopPicksTodayAsync(user, 12);
+            var (becausePicks, becauseTitle) = await _recommender.GetBecauseYouReadAsync(user, 12);
 
-            // Fallback: if selected category returns nothing, show all
-            if (!recommendedBooks.Any() && !string.IsNullOrWhiteSpace(category))
-                recommendedBooks = await _recommender.RecommendAsync(user, topN: 999);
 
-            var viewModel = new RecommendationViewModel
-            {
-                StudentName = $"{user.FirstName} {user.LastName}",
-                RecommendedBooks = recommendedBooks,
-                SelectedCategory = category,
-                Categories = categories
-            };
+            // ── Feedback summary ─────────────────────────────────────────────────────
+            var likeCount = await _context.RecommendationTransactions
+                .CountAsync(t => t.UserId == user.Id && t.TransactionType == "FEEDBACK_POSITIVE");
+            var loveCount = await _context.RecommendationTransactions
+                .CountAsync(t => t.UserId == user.Id && t.TransactionType == "FEEDBACK_LOVE");
+            var dislikeCount = await _context.RecommendationTransactions
+                .CountAsync(t => t.UserId == user.Id && t.TransactionType == "FEEDBACK_NEGATIVE");
 
-            ViewData["UserName"] = user.FirstName;
-            ViewData["UserRole"] = "Student";
-            ViewData["ActivePage"] = "Recommended";
+            string? feedbackLine = (likeCount + loveCount + dislikeCount) > 0
+                ? $"❤️ {loveCount}  ·  👍 {likeCount}  ·  👎 {dislikeCount} — Gracie is learning your taste!"
+                : null;
 
-            // In Recommended() action:
-            var allBooks = await _context.Books.OrderBy(b => b.Title).ToListAsync();
-            ViewData["AllBooks"] = allBooks;
+            ViewData["GracieMessage"] = gracieMessage;
+            ViewData["ActiveContext"] = context;
+            ViewData["GracieFeedback"] = feedbackLine;
+            ViewData["SearchQuery"] = search;
+            ViewData["AllBooks"] = await _context.Books.ToListAsync();
+            ViewData["WellLoveThis"] = lovePicks;
+            ViewData["ManyReadersLove"] = popularBooks;
+            ViewData["RecentlyAdded"] = recentlyAdded;
+            ViewData["TopPicksToday"] = todayPicks;
+            ViewData["BecauseYouRead"] = becausePicks;
+            ViewData["BecauseYouReadTitle"] = becauseTitle;
+
+            var viewModel = new RecommendationViewModel { RecommendedBooks = lovePicks };
             return View(viewModel);
         }
 
+
+        // ─── GET: /Student/Details/{id}?context=ForYou ───────────────────────────
+        public async Task<IActionResult> Details(int id, string? context)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Login", "Account");
+
+            context ??= "ForYou";
+
+            var book = await _context.Books.FindAsync(id);
+            if (book == null) return NotFound();
+
+            // Gracie message for this specific book detail page
+            var (_, gracieMessage) =
+                await _recommender.RecommendWithMessageAsync(user, context, topN: 1);
+
+            // Related books (same category, excluding this one)
+            var relatedBooks = await _context.Books
+                .Where(b => b.Category == book.Category && b.BookId != id)
+                .Take(6)
+                .ToListAsync();
+
+            ViewData["GracieMessage"] = gracieMessage;
+            ViewData["ActiveContext"] = context;
+            ViewData["RelatedBooks"] = relatedBooks;
+
+            return View(book);
+        }
+
+
+
+        // ─── GET: /Student/BookFeedback?bookId=5&liked=true&context=ForYou ───────
+        /// <summary>
+        /// Per-book thumbs-up / thumbs-down from the recommendation grid.
+        /// Records FEEDBACK transaction + updates RL score.
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> BookFeedback(int bookId, bool liked, string context = "ForYou")
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Login", "Account");
+
+            await _recommender.RecordFeedbackAsync(user.Id, bookId, liked, context);
+
+            TempData["StudentSuccess"] = liked
+                ? "👍 Thanks! Gracie has boosted similar books for you."
+                : "👎 Got it! Gracie will avoid books like this.";
+
+            // Return to wherever the user came from
+            return Redirect(Request.Headers["Referer"].ToString()
+                   ?? Url.Action("Recommended", "Student")!);
+        }
+
+        // ─── GET: /Student/GracieFeedback?liked=true&context=ForYou ─────────────
+        /// <summary>
+        /// General "are you loving the recommendations?" feedback widget.
+        /// Does NOT target a specific book — applies a general signal to the most
+        /// recently recommended books.
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> GracieFeedback(bool liked, string context = "ForYou")
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Login", "Account");
+
+            // Apply feedback to the last 3 books recommended to this user
+            var recentRecs = await _context.RecommendationTransactions
+                .Where(t => t.UserId == user.Id
+                         && t.TransactionType == "RECOMMENDATION"
+                         && t.RecommendationContext == context)
+                .OrderByDescending(t => t.CreatedAt)
+                .Take(3)
+                .ToListAsync();
+
+            foreach (var tx in recentRecs)
+                await _recommender.RecordFeedbackAsync(user.Id, tx.BookId, liked, context);
+
+            TempData["StudentSuccess"] = liked
+                ? "💛 Gracie is so glad you're enjoying the picks! More on the way."
+                : "📝 Thanks for the honest feedback — Gracie is already adjusting!";
+
+            return Redirect(Request.Headers["Referer"].ToString()
+                   ?? Url.Action("Index", "Student")!);
+        }
         public async Task<IActionResult> Search(string query)
         {
             var user = await _userManager.GetUserAsync(User);

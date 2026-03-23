@@ -29,8 +29,113 @@
         html, body {
             overflow-x: hidden;
         }
+
+        /* ── Image skeleton shimmer ──────────────────────────────────────────── */
+        .img-skeleton {
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            animation: skeletonShimmer 1.4s ease-in-out infinite;
+        }
+
+        @@keyframes skeletonShimmer {
+            0% {
+                background-position: 200% center;
+            }
+
+            100% {
+                background-position: -200% center;
+            }
+        }
+
+        /* ── Book cover images — fade in when loaded ─────────────────────────── */
+        .book-cover-wrap img,
+        .strip-card-cover,
+        .history-book-img,
+        .book-circle img,
+        .related-card img,
+        .rating-book-cover,
+        .chat-book-card img {
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            animation: skeletonShimmer 1.4s ease-in-out infinite;
+        }
+
+            .book-cover-wrap img.loaded,
+            .strip-card-cover.loaded,
+            .history-book-img.loaded,
+            .book-circle img.loaded,
+            .related-card img.loaded,
+            .rating-book-cover.loaded,
+            .chat-book-card img.loaded {
+                opacity: 1;
+                animation: none;
+                background: none;
+            }
+
     </style>
 </head>
+@* Gracie chatbot widget *@
+@await Html.PartialAsync("~/Views/Shared/Student/_GracieChatbot.cshtml")
+
+<script>
+    // ── Lazy load + fade-in for ALL book cover images ──────────────────────
+    (function () {
+        // Mark image as loaded when it finishes
+        function markLoaded(img) {
+            img.classList.add('loaded');
+        }
+
+        // Process one image
+        function setupImage(img) {
+            // Already loaded (cached)
+            if (img.complete && img.naturalWidth > 0) {
+                markLoaded(img);
+                return;
+            }
+            img.addEventListener('load',  () => markLoaded(img));
+            img.addEventListener('error', () => {
+                img.src = '/images/book_placeholder.png';
+                markLoaded(img);
+            });
+
+            // Native lazy loading (browser handles deferral)
+            if ('loading' in HTMLImageElement.prototype) {
+                img.loading = 'lazy';
+            } else {
+                // Fallback: IntersectionObserver for older browsers
+                const obs = new IntersectionObserver((entries, o) => {
+                    entries.forEach(e => {
+                        if (e.isIntersecting) {
+                            const i = e.target;
+                            if (i.dataset.src) i.src = i.dataset.src;
+                            o.unobserve(i);
+                        }
+                    });
+                }, { rootMargin: '100px' });
+                obs.observe(img);
+            }
+        }
+
+        // Run on all existing images
+        document.querySelectorAll(
+            '.book-cover-wrap img, .strip-card-cover, .history-book-img, ' +
+            '.book-circle img, .related-card img, .rating-book-cover, .chat-book-card img'
+        ).forEach(setupImage);
+
+        // Watch for dynamically added images (chat cards, etc.)
+        const mo = new MutationObserver(mutations => {
+            mutations.forEach(m => m.addedNodes.forEach(node => {
+                if (node.nodeType !== 1) return;
+                node.querySelectorAll && node.querySelectorAll('img').forEach(setupImage);
+                if (node.tagName === 'IMG') setupImage(node);
+            }));
+        });
+        mo.observe(document.body, { childList: true, subtree: true });
+    })();
+</script>
+
 <body>
     @{
         ViewData["UserRole"] = "Student";

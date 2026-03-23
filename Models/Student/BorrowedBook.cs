@@ -2,6 +2,7 @@ namespace AmazingGraceMVC.Models.Student
 { 
     public class BorrowedBook
     {
+        public int LoanId { get; set; }
         public int BookId { get; set; }
         public string Title { get; set; }
         public string ImagePath { get; set; }

@@ -1,0 +1,207 @@
+﻿@* ─────────────────────────────────────────────────────────────────────────
+   Views/Shared/Student/_GraciePanel.cshtml
+   Reusable Gracie AI avatar + greeting panel.
+
+   Required ViewData keys (set by controller before rendering):
+     ViewData["GracieMessage"]  – personalised string from RecommenderAgent
+     ViewData["GracieFeedback"] – (optional) count summary string, e.g. "3 likes so far"
+     ViewData["ActiveContext"]  – "ForYou" | "EveningRead" | "StretchPick"
+   ───────────────────────────────────────────────────────────────────────── *@
+
+@{
+    var gracieMessage = ViewData["GracieMessage"] as string ?? "Hi there! I'm Gracie, your reading companion. 📚";
+    var gracieFeedback = ViewData["GracieFeedback"] as string;
+    var activeContext = ViewData["ActiveContext"] as string ?? "ForYou";
+}
+
+<style>
+    /* ── Gracie Panel ────────────────────────────────────────────────────── */
+    .gracie-panel {
+        display: flex;
+        align-items: flex-start;
+        gap: 18px;
+        background: linear-gradient(135deg, #fef9c3 0%, #fef3c7 100%);
+        border: 2px solid #fde68a;
+        border-radius: 28px;
+        padding: 22px 28px;
+        margin-bottom: 26px;
+        position: relative;
+        overflow: hidden;
+    }
+
+        .gracie-panel::before {
+            content: '';
+            position: absolute;
+            top: -30px;
+            right: -30px;
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: rgba(245, 158, 11, 0.12);
+        }
+
+    /* ── Avatar ──────────────────────────────────────────────────────────── */
+    .gracie-avatar-wrap {
+        position: relative;
+        flex-shrink: 0;
+    }
+
+    .gracie-avatar {
+        width: 62px;
+        height: 62px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 28px;
+        box-shadow: 0 4px 16px rgba(245, 158, 11, 0.45);
+        border: 3px solid white;
+        animation: gracieFloat 3s ease-in-out infinite;
+    }
+
+    .gracie-pulse {
+        position: absolute;
+        inset: -6px;
+        border-radius: 50%;
+        border: 2px solid #f59e0b;
+        animation: gracieRing 2s ease-out infinite;
+        opacity: 0;
+    }
+
+    @@keyframes gracieFloat {
+        0%, 100% {
+            transform: translateY(0px);
+        }
+
+        50% {
+            transform: translateY(-4px);
+        }
+    }
+
+    @@keyframes gracieRing {
+        0% {
+            transform: scale(1);
+            opacity: 0.7;
+        }
+
+        100% {
+            transform: scale(1.5);
+            opacity: 0;
+        }
+    }
+
+    /* ── Message bubble ──────────────────────────────────────────────────── */
+    .gracie-bubble {
+        flex: 1;
+        position: relative;
+        z-index: 1;
+    }
+
+    .gracie-name-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #f59e0b;
+        color: white;
+        font-size: 0.72rem;
+        font-weight: 800;
+        padding: 3px 10px;
+        border-radius: 99px;
+        margin-bottom: 8px;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+    }
+
+    .gracie-message {
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: #78350f;
+        line-height: 1.6;
+        margin: 0 0 12px;
+    }
+
+    .gracie-feedback-line {
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #92400e;
+        background: rgba(245, 158, 11, 0.15);
+        display: inline-block;
+        padding: 4px 14px;
+        border-radius: 99px;
+        margin-bottom: 14px;
+    }
+
+    /* ── Context pills ───────────────────────────────────────────────────── */
+    .gracie-context-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .gracie-ctx-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 6px 14px;
+        border-radius: 99px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-decoration: none;
+        border: 2px solid transparent;
+        transition: all 0.2s ease;
+        cursor: pointer;
+        background: rgba(255,255,255,0.7);
+        color: #1e293b;
+        border-color: rgba(255,255,255,0.4);
+    }
+
+        .gracie-ctx-pill:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            color: #1e293b;
+            text-decoration: none;
+        }
+
+        .gracie-ctx-pill.active {
+            background: #f59e0b;
+            color: white;
+            border-color: #d97706;
+            box-shadow: 0 4px 12px rgba(245,158,11,0.4);
+        }
+</style>
+
+<div class="gracie-panel">
+    <div class="gracie-avatar-wrap">
+        <div class="gracie-pulse"></div>
+        <div class="gracie-avatar">📚</div>
+    </div>
+
+    <div class="gracie-bubble">
+        <div class="gracie-name-badge">
+            <span>✦</span> Gracie &middot; AI Reading Companion
+        </div>
+
+        <p class="gracie-message">@gracieMessage</p>
+
+        @if (!string.IsNullOrEmpty(gracieFeedback))
+        {
+            <div class="gracie-feedback-line">💬 @gracieFeedback</div>
+        }
+
+        <div class="gracie-context-row">
+            <a href="?context=ForYou"
+               class="gracie-ctx-pill @(activeContext == "ForYou" ? "active" : "")">
+                ⭐ For You
+            </a>
+            <a href="?context=EveningRead"
+               class="gracie-ctx-pill @(activeContext == "EveningRead" ? "active" : "")">
+                🌙 Evening Read
+            </a>
+            <a href="?context=StretchPick"
+               class="gracie-ctx-pill @(activeContext == "StretchPick" ? "active" : "")">
+                🏆 Stretch Pick
+            </a>
+        </div>
+    </div>
+</div>

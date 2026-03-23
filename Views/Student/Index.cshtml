@@ -10,13 +10,18 @@
     var bookSuggestions = ViewData["BookSuggestions"] as List<BookSuggestionViewModel> ?? new List<BookSuggestionViewModel>();
     var recommendedBooks = ViewData["RecommendedBooks"] as List<Book> ?? new List<Book>();
 
-    // ── Only show messages that came from Student actions ─────────────────────
-    // We use a StudentMessage key instead of the generic SuccessMessage/ErrorMessage
-    // so Librarian/Admin TempData never bleeds into this page.
+    // Gracie data (set by StudentController.Index)
+    var gracieMessage = ViewData["GracieMessage"] as string ?? "Hi! I'm Gracie, your reading companion 📚";
+    var gracieFeedback = ViewData["GracieFeedback"] as string;
+    var activeContext = ViewData["ActiveContext"] as string ?? "ForYou";
+
+    // Only show messages from Student actions
     var studentSuccess = TempData["StudentSuccess"]?.ToString();
     var studentPending = TempData["StudentPending"]?.ToString();
     var studentError = TempData["StudentError"]?.ToString();
 }
+
+<link rel="stylesheet" href="~/css/Student/student-dashboard.css" />
 
 <style>
     .success-card {
@@ -113,18 +118,78 @@
         .book-circle-link:hover {
             transform: scale(1.06);
         }
-</style>
 
-<link rel="stylesheet" href="~/css/Student/student-dashboard.css" />
+    /* ── Feedback widget ─────────────────────────────────────────────────── */
+    .gracie-feedback-widget {
+        background: linear-gradient(135deg, #fffbeb, #fef3c7);
+        border: 2px solid #fde68a;
+        border-radius: 20px;
+        padding: 18px 22px;
+        margin-top: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+        .gracie-feedback-widget p {
+            margin: 0;
+            font-weight: 700;
+            color: #78350f;
+            font-size: 0.9rem;
+        }
+
+    .feedback-btn-row {
+        display: flex;
+        gap: 10px;
+    }
+
+    .fb-btn {
+        padding: 8px 22px;
+        border-radius: 99px;
+        border: none;
+        font-weight: 800;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: all 0.2s;
+        text-decoration: none;
+    }
+
+    .fb-btn-yes {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+        .fb-btn-yes:hover {
+            background: #bbf7d0;
+        }
+
+    .fb-btn-no {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+        .fb-btn-no:hover {
+            background: #fecaca;
+        }
+</style>
 
 <div class="dashboard-grid">
     <div class="main-column">
+
+        @* ── Gracie Greeting Panel ── *@
+        @{
+            ViewData["GracieMessage"] = gracieMessage;
+            ViewData["GracieFeedback"] = gracieFeedback;
+            ViewData["ActiveContext"] = activeContext;
+        }
+        @await Html.PartialAsync("~/Views/Shared/Student/_GraciePanel.cshtml")
 
         @* ── Request a Book Card ── *@
         <div class="bubbly-card">
             <span class="card-label">Request a Book</span>
 
-            @* Only show messages that were set by Student actions *@
             @if (studentSuccess != null)
             {
                 <div class="success-card">✅ @studentSuccess</div>
@@ -157,13 +222,14 @@
         @* ── Book Recommendations Card ── *@
         <div class="bubbly-card">
             <span class="card-label">Book Recommendation</span>
+
             <div class="book-circle-list">
                 @if (recommendedBooks.Any())
                 {
                     @foreach (var book in recommendedBooks)
                     {
-                        <a href="@Url.Action("Borrow", "Student", new { id = book.BookId })"
-                           class="book-circle-link" title="Borrow: @book.Title">
+                        <a href="@Url.Action("Details", "Student", new { id = book.BookId })"
+                           class="book-circle-link" title="@book.Title">
                             <div class="book-circle">
                                 <img src="@book.BookCoverUrl"
                                      alt="@book.Title"
@@ -179,6 +245,20 @@
                     </p>
                 }
             </div>
+
+            @* ── RL Feedback widget ── *@
+            @if (recommendedBooks.Any())
+            {
+                <div class="gracie-feedback-widget">
+                    <p>💬 Are you loving Gracie's recommendations so far, @(User.Identity?.Name?.Split('@')[0] ?? "there")?</p>
+                    <div class="feedback-btn-row">
+                        <a href="@Url.Action("GracieFeedback", "Student", new { liked = true, context = activeContext })"
+                           class="fb-btn fb-btn-yes">👍 Love them!</a>
+                        <a href="@Url.Action("GracieFeedback", "Student", new { liked = false, context = activeContext })"
+                           class="fb-btn fb-btn-no">👎 Not quite</a>
+                    </div>
+                </div>
+            }
         </div>
     </div>
 
@@ -190,7 +270,6 @@
         {
             <ul class="reading-history-list">
 
-                @* Pending book requests *@
                 @foreach (var suggestion in bookSuggestions)
                 {
                     <li class="history-item">
@@ -199,15 +278,12 @@
                         </div>
                         <div class="history-right">
                             <strong class="history-title">@suggestion.BookTitle</strong><br />
-                            <span class="history-dates">
-                                Requested: @suggestion.CreatedAt.ToString("MMM dd, yyyy")
-                            </span><br />
+                            <span class="history-dates">Requested: @suggestion.CreatedAt.ToString("MMM dd, yyyy")</span><br />
                             <span class="history-status status-pending">Pending Request</span>
                         </div>
                     </li>
                 }
 
-                @* Actual loan history *@
                 @foreach (var loan in recentLoans)
                 {
                     <li class="history-item">
@@ -219,7 +295,7 @@
                         <div class="history-right">
                             <strong class="history-title">@loan.Book?.Title</strong><br />
                             <span class="history-dates">
-                                Borrowed: @loan.BorrowedAt.ToString("MMM dd, yyyy") <br />
+                                Borrowed: @loan.BorrowedAt.ToString("MMM dd, yyyy")<br />
                                 Returned: @(loan.ReturnedAt?.ToString("MMM dd, yyyy") ?? "Not returned yet")
                             </span><br />
                             <span class="history-status @(loan.ReturnedAt != null ? "status-returned" : "status-pending")">
