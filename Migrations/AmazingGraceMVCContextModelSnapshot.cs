@@ -412,6 +412,45 @@ namespace AmazingGraceMVC.Migrations
                     b.ToTable("Loans");
                 });
 
+            modelBuilder.Entity("AmazingGraceMVC.Models.Entities.ReadingShelf", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("BookId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ShelfStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookId");
+
+                    b.HasIndex("UserId", "BookId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "ShelfStatus");
+
+                    b.ToTable("ReadingShelves");
+                });
+
             modelBuilder.Entity("AmazingGraceMVC.Models.Entities.RecommendationTransaction", b =>
                 {
                     b.Property<int>("Id")
@@ -739,6 +778,17 @@ namespace AmazingGraceMVC.Migrations
                     b.Navigation("Book");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("AmazingGraceMVC.Models.Entities.ReadingShelf", b =>
+                {
+                    b.HasOne("AmazingGraceMVC.Models.Entities.Book", "Book")
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Book");
                 });
 
             modelBuilder.Entity("AmazingGraceMVC.Models.Entities.RecommendationTransaction", b =>

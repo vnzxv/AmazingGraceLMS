@@ -1,4 +1,7 @@
-﻿﻿
+﻿@using Microsoft.AspNetCore.Identity
+@using AmazingGraceMVC.Areas.Identity.Data
+@inject UserManager<AmazingGraceMVCUser> _layoutUserManager
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -73,23 +76,38 @@
                 animation: none;
                 background: none;
             }
-
     </style>
 </head>
+
+@* ── Resolve the real student first name from Identity ── *@
+@{
+        var _currentUser = await _layoutUserManager.GetUserAsync(User);
+
+        // FirstName from the Identity user, fallback to splitting the email/username
+        var _firstName = _currentUser?.FirstName
+                                    ?? User.Identity?.Name?.Split('@')[0]
+                                    ?? "there";
+
+        // Capitalise first letter, lowercase the rest
+        if (!string.IsNullOrEmpty(_firstName))
+                _firstName = char.ToUpper(_firstName[0]) + _firstName.Substring(1).ToLower();
+
+        // Expose to _GlobalHeader and any child view that reads ViewData["UserName"]
+        ViewData["UserName"] = _firstName;
+        ViewData["UserRole"] = "Student";
+}
+
 @* Gracie chatbot widget *@
 @await Html.PartialAsync("~/Views/Shared/Student/_GracieChatbot.cshtml")
 
 <script>
     // ── Lazy load + fade-in for ALL book cover images ──────────────────────
     (function () {
-        // Mark image as loaded when it finishes
         function markLoaded(img) {
             img.classList.add('loaded');
         }
 
-        // Process one image
         function setupImage(img) {
-            // Already loaded (cached)
             if (img.complete && img.naturalWidth > 0) {
                 markLoaded(img);
                 return;
@@ -100,11 +118,9 @@
                 markLoaded(img);
             });
 
-            // Native lazy loading (browser handles deferral)
             if ('loading' in HTMLImageElement.prototype) {
                 img.loading = 'lazy';
             } else {
-                // Fallback: IntersectionObserver for older browsers
                 const obs = new IntersectionObserver((entries, o) => {
                     entries.forEach(e => {
                         if (e.isIntersecting) {
@@ -118,13 +134,11 @@
             }
         }
 
-        // Run on all existing images
         document.querySelectorAll(
             '.book-cover-wrap img, .strip-card-cover, .history-book-img, ' +
             '.book-circle img, .related-card img, .rating-book-cover, .chat-book-card img'
         ).forEach(setupImage);
 
-        // Watch for dynamically added images (chat cards, etc.)
         const mo = new MutationObserver(mutations => {
             mutations.forEach(m => m.addedNodes.forEach(node => {
                 if (node.nodeType !== 1) return;
@@ -137,10 +151,6 @@
 </script>
 
 <body>
-    @{
-        ViewData["UserRole"] = "Student";
-    }
-
     @await Html.PartialAsync("_GlobalHeader")
 
     <main role="main">
@@ -149,5 +159,8 @@
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     @await RenderSectionAsync("Scripts", required: false)
+
+    @* ── Floating feedback toast (like/dislike/rating) — never shows in forms ── *@
+    @await Html.PartialAsync("~/Views/Shared/Student/_FeedbackToast.cshtml")
 </body>
 </html>

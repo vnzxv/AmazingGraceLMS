@@ -329,6 +329,22 @@
             Borrow
         </a>
 
+        @* ── Add to Reading Log buttons ── *@
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:12px;">
+            <a href="@Url.Action("AddToShelf", "Student", new { bookId = Model.BookId, status = "CurrentlyReading" })"
+               style="padding:7px 14px; border-radius:99px; font-size:0.75rem; font-weight:800; text-decoration:none;
+                      background:#dbeafe; color:#1e40af; border:1.5px solid #bfdbfe; transition:all 0.2s;"
+               title="Add to Currently Reading">📖 Reading</a>
+            <a href="@Url.Action("AddToShelf", "Student", new { bookId = Model.BookId, status = "WantToRead" })"
+               style="padding:7px 14px; border-radius:99px; font-size:0.75rem; font-weight:800; text-decoration:none;
+                      background:#f3f4f6; color:#374151; border:1.5px solid #e5e7eb; transition:all 0.2s;"
+               title="Add to Wishlist">🔖 Want to Read</a>
+            <a href="@Url.Action("AddToShelf", "Student", new { bookId = Model.BookId, status = "AlreadyRead" })"
+               style="padding:7px 14px; border-radius:99px; font-size:0.75rem; font-weight:800; text-decoration:none;
+                      background:#d1fae5; color:#065f46; border:1.5px solid #a7f3d0; transition:all 0.2s;"
+               title="Mark as Already Read">✅ Already Read</a>
+        </div>
+
         <a href="@Url.Action("Recommended", "Student")"
            style="margin-top:20px; color:#1e293b; font-weight:700; text-decoration:none; font-size:0.88rem;">
             <i class="fa-solid fa-arrow-left"></i> Back to Recommendations

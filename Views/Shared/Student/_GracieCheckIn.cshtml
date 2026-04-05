@@ -1,0 +1,311 @@
+﻿@* ─────────────────────────────────────────────────────────────────────────
+   Views/Shared/Student/_GracieCheckIn.cshtml
+
+   Slide-in "checking up on you" notification from Gracie.
+   Replaces the static GraciePanel and the RL feedback bar.
+
+   Required ViewData:
+     ViewData["GracieMessage"]   – personalised string from controller
+     ViewData["ActiveContext"]   – "ForYou" | "EveningRead" | "StretchPick"
+     ViewData["CheckInType"]     – "Recommend" | "Feedback" (default Recommend)
+   ───────────────────────────────────────────────────────────────────────── *@
+
+@{
+    var gracieMessage = ViewData["GracieMessage"] as string
+                        ?? "Hey! Just checking in — I've got some great picks for you today 📚";
+    var activeContext = ViewData["ActiveContext"] as string ?? "ForYou";
+    var checkInType = ViewData["CheckInType"] as string ?? "Recommend";
+
+    // Unique key per page so it only shows once per session per page
+    var sessionKey = $"gracieCheckIn_{ViewContext.RouteData.Values["action"]}_{activeContext}";
+}
+
+<style>
+    /* ── Check-in toast ──────────────────────────────────────────────────── */
+    .gracie-checkin-toast {
+        position: fixed;
+        top: 24px; /* top-left — clear of any nav */
+        left: 24px;
+        width: 310px;
+        background: white;
+        border-radius: 22px;
+        box-shadow: 0 12px 48px rgba(0,0,0,0.16), 0 2px 8px rgba(245,158,11,0.15);
+        z-index: 1050;
+        overflow: hidden;
+        transform: translateY(-24px) scale(0.94); /* slides DOWN into view */
+        opacity: 0;
+        pointer-events: none;
+        transition: transform 0.45s cubic-bezier(0.25,1,0.5,1), opacity 0.4s ease;
+    }
+
+        .gracie-checkin-toast.visible {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .gracie-checkin-toast.hiding {
+            transform: translateY(-16px) scale(0.96);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+    /* ── Accent strip at top ─────────────────────────────────────────────── */
+    .checkin-strip {
+        height: 5px;
+        background: linear-gradient(90deg, #f59e0b, #ef4444);
+    }
+
+    /* ── Body ────────────────────────────────────────────────────────────── */
+    .checkin-body {
+        padding: 16px 16px 14px;
+    }
+
+    /* ── Header row: avatar + name + close ──────────────────────────────── */
+    .checkin-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+    }
+
+    .checkin-avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #f59e0b, #ef4444);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        flex-shrink: 0;
+        box-shadow: 0 3px 10px rgba(245,158,11,0.4);
+        border: 2px solid white;
+        animation: checkinFloat 3s ease-in-out infinite;
+    }
+
+    @@keyframes checkinFloat {
+        0%, 100% {
+            transform: translateY(0);
+        }
+
+        50% {
+            transform: translateY(-3px);
+        }
+    }
+
+    .checkin-name-line {
+        flex: 1;
+    }
+
+    .checkin-name {
+        font-size: 0.72rem;
+        font-weight: 900;
+        color: #f59e0b;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .checkin-subtitle {
+        font-size: 0.65rem;
+        color: #94a3b8;
+        font-weight: 600;
+    }
+
+    .checkin-close {
+        background: #f8fafc;
+        border: none;
+        border-radius: 50%;
+        width: 26px;
+        height: 26px;
+        cursor: pointer;
+        color: #94a3b8;
+        font-size: 0.75rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        transition: all 0.2s;
+    }
+
+        .checkin-close:hover {
+            background: #f1f5f9;
+            color: #64748b;
+        }
+
+    /* ── Message text ────────────────────────────────────────────────────── */
+    .checkin-message {
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: #1e293b;
+        line-height: 1.6;
+        margin: 0 0 14px;
+    }
+
+    /* ── Context pills (for recommend type) ─────────────────────────────── */
+    .checkin-context-row {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 12px;
+        flex-wrap: wrap;
+    }
+
+    .checkin-ctx-pill {
+        padding: 5px 12px;
+        border-radius: 99px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-decoration: none;
+        transition: all 0.2s;
+        border: 1.5px solid transparent;
+        background: #f8fafc;
+        color: #475569;
+        border-color: #e2e8f0;
+    }
+
+        .checkin-ctx-pill:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+            color: #1e293b;
+            text-decoration: none;
+        }
+
+        .checkin-ctx-pill.active {
+            background: #f59e0b;
+            color: white;
+            border-color: #d97706;
+            box-shadow: 0 3px 10px rgba(245,158,11,0.35);
+        }
+
+    /* ── Feedback buttons (for feedback type) ────────────────────────────── */
+    .checkin-feedback-row {
+        display: flex;
+        gap: 8px;
+    }
+
+    .checkin-fb-btn {
+        flex: 1;
+        padding: 9px 0;
+        border-radius: 12px;
+        border: none;
+        font-weight: 800;
+        font-size: 0.82rem;
+        cursor: pointer;
+        transition: all 0.2s;
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+    }
+
+    .checkin-fb-yes {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+        .checkin-fb-yes:hover {
+            background: #bbf7d0;
+            transform: translateY(-2px);
+        }
+
+    .checkin-fb-love {
+        background: #fce7f3;
+        color: #9d174d;
+    }
+
+        .checkin-fb-love:hover {
+            background: #fbcfe8;
+            transform: translateY(-2px);
+        }
+
+    .checkin-fb-no {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+        .checkin-fb-no:hover {
+            background: #fecaca;
+            transform: translateY(-2px);
+        }
+
+    
+</style>
+
+<div class="gracie-checkin-toast" id="gracieCheckIn">
+    <div class="checkin-strip"></div>
+    <div class="checkin-body">
+
+        <!-- Header -->
+        <div class="checkin-header">
+            <div class="checkin-avatar">📚</div>
+            <div class="checkin-name-line">
+                <div class="checkin-name">✦ Gracie</div>
+                <div class="checkin-subtitle">Just checking in on you!</div>
+            </div>
+            <button class="checkin-close" onclick="dismissCheckIn()">✕</button>
+        </div>
+
+        <!-- Message -->
+        <p class="checkin-message">@gracieMessage</p>
+
+        @if (checkInType == "Feedback")
+        {
+            <!-- Feedback type: thumbs row -->
+            <div class="checkin-feedback-row">
+                <a href="@Url.Action("GracieFeedback", "Student", new { liked = true, context = activeContext })"
+                   class="checkin-fb-btn checkin-fb-yes"
+                   onclick="dismissCheckIn()">👍 Love them!</a>
+                <a href="@Url.Action("GracieFeedback", "Student", new { liked = true, context = activeContext })"
+                   class="checkin-fb-btn checkin-fb-love"
+                   onclick="dismissCheckIn()">❤️ I love them!</a>
+                <a href="@Url.Action("GracieFeedback", "Student", new { liked = false, context = activeContext })"
+                   class="checkin-fb-btn checkin-fb-no"
+                   onclick="dismissCheckIn()">👎 Nope</a>
+            </div>
+        }
+        else
+        {
+            <!-- Recommend type: context pill switcher -->
+            <div class="checkin-context-row">
+                <a href="?context=ForYou"
+                   class="checkin-ctx-pill @(activeContext == "ForYou" ? "active" : "")"
+                   onclick="dismissCheckIn()">⭐ For You</a>
+                <a href="?context=EveningRead"
+                   class="checkin-ctx-pill @(activeContext == "EveningRead" ? "active" : "")"
+                   onclick="dismissCheckIn()">🌙 Evening</a>
+                <a href="?context=StretchPick"
+                   class="checkin-ctx-pill @(activeContext == "StretchPick" ? "active" : "")"
+                   onclick="dismissCheckIn()">🏆 Stretch</a>
+            </div>
+        }
+
+       
+
+    </div>
+</div>
+
+<script>
+    (function () {
+        const KEY      = '@sessionKey';
+        const toast    = document.getElementById('gracieCheckIn');
+        let   timer    = null;
+
+        // Don't show if already seen this session
+        if (sessionStorage.getItem(KEY)) return;
+
+        // Show after a natural delay — feels like Gracie noticed you arrived
+        setTimeout(() => {
+            toast.classList.add('visible');
+
+           
+        }, 2800);
+
+        window.dismissCheckIn = function () {
+            clearTimeout(timer);
+            toast.classList.add('hiding');
+            sessionStorage.setItem(KEY, '1');
+            setTimeout(() => toast.remove(), 400);
+        };
+    })();
+</script>

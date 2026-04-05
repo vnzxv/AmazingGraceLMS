@@ -12,13 +12,23 @@
 
     // Gracie data (set by StudentController.Index)
     var gracieMessage = ViewData["GracieMessage"] as string ?? "Hi! I'm Gracie, your reading companion 📚";
-    var gracieFeedback = ViewData["GracieFeedback"] as string;
     var activeContext = ViewData["ActiveContext"] as string ?? "ForYou";
 
-    // Only show messages from Student actions
+    // Only show messages from book request / borrow actions — NOT from like/dislike/rating
+    // (those now use TempData["FeedbackToast"] and appear as a floating toast instead)
     var studentSuccess = TempData["StudentSuccess"]?.ToString();
     var studentPending = TempData["StudentPending"]?.ToString();
     var studentError = TempData["StudentError"]?.ToString();
+
+    // ── Resolve the student's first name properly ──────────────────────────
+    // Try ClaimTypes.GivenName first, then split the email/username as fallback
+    var firstName = User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value
+                 ?? User.FindFirst("FirstName")?.Value
+                 ?? User.Identity?.Name?.Split('@')[0]
+                 ?? "there";
+    // Capitalise first letter
+    if (firstName.Length > 0)
+        firstName = char.ToUpper(firstName[0]) + firstName.Substring(1).ToLower();
 }
 
 <link rel="stylesheet" href="~/css/Student/student-dashboard.css" />
@@ -119,72 +129,188 @@
             transform: scale(1.06);
         }
 
-    /* ── Feedback widget ─────────────────────────────────────────────────── */
-    .gracie-feedback-widget {
-        background: linear-gradient(135deg, #fffbeb, #fef3c7);
+    /* ── Gracie inline banner (replaces the fixed toast on this page) ─── */
+    .gracie-inline-banner {
+        background: linear-gradient(135deg, #fff8e7 0%, #fef3c7 100%);
         border: 2px solid #fde68a;
         border-radius: 20px;
-        padding: 18px 22px;
-        margin-top: 18px;
+        padding: 16px 20px;
+        margin-bottom: 20px;
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        position: relative;
+        box-shadow: 0 4px 18px rgba(245,158,11,0.12);
+    }
+
+    .gracie-inline-avatar {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #f59e0b, #ef4444);
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 16px;
+        justify-content: center;
+        font-size: 20px;
+        flex-shrink: 0;
+        box-shadow: 0 4px 12px rgba(245,158,11,0.35);
+        border: 2px solid white;
+        animation: gracieFloat 3s ease-in-out infinite;
+    }
+
+    @@keyframes gracieFloat {
+        0%, 100% {
+            transform: translateY(0);
+        }
+
+        50% {
+            transform: translateY(-4px);
+        }
+    }
+
+    .gracie-inline-content {
+        flex: 1;
+    }
+
+    .gracie-inline-label {
+        font-size: 0.68rem;
+        font-weight: 900;
+        color: #d97706;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 4px;
+    }
+
+    .gracie-inline-message {
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: #78350f;
+        line-height: 1.55;
+        margin: 0 0 12px;
+    }
+
+    .gracie-inline-ctx-row {
+        display: flex;
+        gap: 6px;
         flex-wrap: wrap;
     }
 
-        .gracie-feedback-widget p {
-            margin: 0;
-            font-weight: 700;
-            color: #78350f;
-            font-size: 0.9rem;
-        }
-
-    .feedback-btn-row {
-        display: flex;
-        gap: 10px;
-    }
-
-    .fb-btn {
-        padding: 8px 22px;
+    .gracie-inline-ctx-pill {
+        padding: 5px 13px;
         border-radius: 99px;
-        border: none;
-        font-weight: 800;
-        font-size: 0.85rem;
-        cursor: pointer;
-        transition: all 0.2s;
+        font-size: 0.74rem;
+        font-weight: 700;
         text-decoration: none;
+        border: 1.5px solid #fde68a;
+        background: rgba(255,255,255,0.7);
+        color: #78350f;
+        transition: all 0.2s;
     }
 
-    .fb-btn-yes {
-        background: #dcfce7;
-        color: #166534;
-    }
-
-        .fb-btn-yes:hover {
-            background: #bbf7d0;
+        .gracie-inline-ctx-pill:hover {
+            background: #f59e0b;
+            color: white;
+            border-color: #d97706;
+            transform: translateY(-2px);
+            text-decoration: none;
         }
 
-    .fb-btn-no {
-        background: #fee2e2;
-        color: #991b1b;
+        .gracie-inline-ctx-pill.active {
+            background: #f59e0b;
+            color: white;
+            border-color: #d97706;
+        }
+
+    /* ── Highlighted Book Recommendation card ────────────────────── */
+    .rec-card-highlight {
+        background: linear-gradient(135deg, #5c6bc0 0%, #7c3aed 100%) !important;
+        border: none !important;
+        box-shadow: 0 12px 40px rgba(92,107,192,0.35) !important;
+        position: relative;
+        overflow: hidden;
     }
 
-        .fb-btn-no:hover {
-            background: #fecaca;
+        .rec-card-highlight::before {
+            content: '';
+            position: absolute;
+            top: -60px;
+            right: -60px;
+            width: 200px;
+            height: 200px;
+            background: rgba(255,255,255,0.06);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .rec-card-highlight::after {
+            content: '';
+            position: absolute;
+            bottom: -40px;
+            left: -40px;
+            width: 160px;
+            height: 160px;
+            background: rgba(255,255,255,0.04);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .rec-card-highlight .card-label {
+            background: rgba(255,255,255,0.2) !important;
+            color: #fbbf24 !important;
+            font-weight: 900;
+            border-radius: 99px;
+            padding: 4px 14px;
+            font-size: 0.75rem;
+            letter-spacing: 0.5px;
+            display: inline-block;
+            margin-bottom: 16px;
+            border: 1px solid rgba(255,255,255,0.25);
+        }
+
+        .rec-card-highlight .book-circle-link .book-circle {
+            border: 3px solid rgba(255,255,255,0.35) !important;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.25) !important;
+            transition: transform 0.2s, box-shadow 0.2s !important;
+        }
+
+        .rec-card-highlight .book-circle-link:hover .book-circle {
+            transform: translateY(-6px) scale(1.05) !important;
+            box-shadow: 0 12px 28px rgba(0,0,0,0.35) !important;
+        }
+
+        .rec-card-highlight .empty-rec-msg {
+            color: rgba(255,255,255,0.7);
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-align: center;
+            padding: 20px 0;
+        }
+
+    .rec-see-all-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 18px;
+        padding: 8px 20px;
+        border-radius: 99px;
+        background: rgba(255,255,255,0.18);
+        color: white;
+        font-weight: 800;
+        font-size: 0.82rem;
+        text-decoration: none;
+        border: 1.5px solid rgba(255,255,255,0.3);
+        transition: all 0.2s;
+    }
+
+        .rec-see-all-link:hover {
+            background: rgba(255,255,255,0.3);
+            color: white;
+            transform: translateY(-2px);
         }
 </style>
 
 <div class="dashboard-grid">
     <div class="main-column">
-
-        @* ── Gracie Greeting Panel ── *@
-        @{
-            ViewData["GracieMessage"] = gracieMessage;
-            ViewData["GracieFeedback"] = gracieFeedback;
-            ViewData["ActiveContext"] = activeContext;
-        }
-        @await Html.PartialAsync("~/Views/Shared/Student/_GraciePanel.cshtml")
 
         @* ── Request a Book Card ── *@
         <div class="bubbly-card">
@@ -219,9 +345,26 @@
             </form>
         </div>
 
-        @* ── Book Recommendations Card ── *@
-        <div class="bubbly-card">
-            <span class="card-label">Book Recommendation</span>
+        @* ── Book Recommendations Card — highlighted purple ── *@
+        <div class="bubbly-card rec-card-highlight">
+            <span class="card-label">✨ Book Recommendations</span>
+
+            @* ── Gracie inline banner (above the book circles) ── *@
+            <div class="gracie-inline-banner">
+                <div class="gracie-inline-avatar">📚</div>
+                <div class="gracie-inline-content">
+                    <div class="gracie-inline-label">✦ Gracie · AI Reading Companion</div>
+                    <p class="gracie-inline-message">@gracieMessage</p>
+                    <div class="gracie-inline-ctx-row">
+                        <a href="?context=ForYou"
+                           class="gracie-inline-ctx-pill @(activeContext == "ForYou" ? "active" : "")">⭐ For You</a>
+                        <a href="?context=EveningRead"
+                           class="gracie-inline-ctx-pill @(activeContext == "EveningRead" ? "active" : "")">🌙 Evening</a>
+                        <a href="?context=StretchPick"
+                           class="gracie-inline-ctx-pill @(activeContext == "StretchPick" ? "active" : "")">🏆 Stretch Pick</a>
+                    </div>
+                </div>
+            </div>
 
             <div class="book-circle-list">
                 @if (recommendedBooks.Any())
@@ -240,25 +383,16 @@
                 }
                 else
                 {
-                    <p style="color:#94a3b8; font-size:0.9rem;">
-                        No recommendations yet. Borrow a few books to get personalised picks!
+                    <p class="empty-rec-msg">
+                        No recommendations yet — borrow a few books and Gracie will personalise your picks! 📚
                     </p>
                 }
             </div>
 
-            @* ── RL Feedback widget ── *@
-            @if (recommendedBooks.Any())
-            {
-                <div class="gracie-feedback-widget">
-                    <p>💬 Are you loving Gracie's recommendations so far, @(User.Identity?.Name?.Split('@')[0] ?? "there")?</p>
-                    <div class="feedback-btn-row">
-                        <a href="@Url.Action("GracieFeedback", "Student", new { liked = true, context = activeContext })"
-                           class="fb-btn fb-btn-yes">👍 Love them!</a>
-                        <a href="@Url.Action("GracieFeedback", "Student", new { liked = false, context = activeContext })"
-                           class="fb-btn fb-btn-no">👎 Not quite</a>
-                    </div>
-                </div>
-            }
+            <a href="@Url.Action("Recommended", "Student", new { context = activeContext })"
+               class="rec-see-all-link">
+                See all recommendations →
+            </a>
         </div>
     </div>
 
@@ -315,3 +449,10 @@
         }
     </div>
 </div>
+
+@* ── Keep the floating Gracie chatbot (NOT the check-in popup) ── *@
+@{
+    ViewData["GracieMessage"] = gracieMessage;
+    ViewData["ActiveContext"] = activeContext;
+    ViewData["CheckInType"] = "Recommend";
+}

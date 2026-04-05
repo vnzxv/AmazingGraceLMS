@@ -147,20 +147,18 @@ namespace AmazingGraceMVC.Controllers
         }
 
 
-        // ─── GET: /Student/MyBooks ────────────────────────────────────────────────────
         public async Task<IActionResult> MyBooks()
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return RedirectToAction("Login", "Account");
 
-            // ── Your existing MyBooks logic ──────────────────────────────────────────
+            // ── 1. Loan history ──────────────────────────────────────────────────────
             var loans = await _context.Loans
                 .Where(l => l.UserId == user.Id)
                 .Include(l => l.Book)
                 .OrderByDescending(l => l.BorrowedAt)
                 .ToListAsync();
 
-            // Map to your BorrowedBook view model (adjust to your existing mapper)
             var model = loans.Select(l => new BorrowedBook
             {
                 LoanId = l.LoanId,
@@ -172,9 +170,90 @@ namespace AmazingGraceMVC.Controllers
                 IsReturned = l.ReturnedAt != null,
             }).ToList();
 
-            // ── Find the best loan to prompt a rating for ────────────────────────────
-            // Priority 1: A just-returned loan (returned in the last 24h) with no rating yet
-            // Priority 2: An active loan that's been held for 3+ days with no rating yet
+            // ── 2. Auto-sync loans → ReadingShelf ────────────────────────────────────
+            //  • Active loans  → CurrentlyReading
+            //  • Returned loans → AlreadyRead
+            //  (only inserts if no row exists yet for that user+book combination)
+
+            var activeLoans = loans.Where(l => l.ReturnedAt == null && l.Book != null).ToList();
+            var returnedLoans = loans.Where(l => l.ReturnedAt != null && l.Book != null).ToList();
+
+            var existingShelves = await _context.ReadingShelves
+                .Where(s => s.UserId == user.Id)
+                .ToListAsync();
+
+            var shelfBookIds = existingShelves.Select(s => s.BookId).ToHashSet();
+
+            // Insert missing active-loan books as CurrentlyReading
+            foreach (var loan in activeLoans.Where(l => !shelfBookIds.Contains(l.BookId)))
+            {
+                _context.ReadingShelves.Add(new ReadingShelf
+                {
+                    UserId = user.Id,
+                    BookId = loan.BookId,
+                    ShelfStatus = "CurrentlyReading",
+                    AddedAt = loan.BorrowedAt,
+                });
+                shelfBookIds.Add(loan.BookId); // prevent duplicate within this loop
+            }
+
+            // Insert missing returned-loan books as AlreadyRead
+            // Also upgrade CurrentlyReading → AlreadyRead for books that have been returned
+            var returnedBookIds = returnedLoans.Select(l => l.BookId).ToHashSet();
+            foreach (var loan in returnedLoans)
+            {
+                var shelf = existingShelves.FirstOrDefault(s => s.BookId == loan.BookId);
+                if (shelf == null)
+                {
+                    if (!shelfBookIds.Contains(loan.BookId))
+                    {
+                        _context.ReadingShelves.Add(new ReadingShelf
+                        {
+                            UserId = user.Id,
+                            BookId = loan.BookId,
+                            ShelfStatus = "AlreadyRead",
+                            AddedAt = loan.BorrowedAt,
+                            FinishedAt = loan.ReturnedAt,
+                        });
+                        shelfBookIds.Add(loan.BookId);
+                    }
+                }
+                else if (shelf.ShelfStatus == "CurrentlyReading")
+                {
+                    // Book was returned → promote to AlreadyRead
+                    shelf.ShelfStatus = "AlreadyRead";
+                    shelf.FinishedAt = loan.ReturnedAt ?? DateTime.UtcNow;
+                }
+            }
+
+            await _context.SaveChangesAsync();
+
+            // ── 3. Reload shelves after sync ─────────────────────────────────────────
+            var shelves = await _context.ReadingShelves
+                .Where(s => s.UserId == user.Id)
+                .Include(s => s.Book)
+                .ToListAsync();
+
+            // HashSets for view badges
+            var activeLoanBookIds = activeLoans.Select(l => l.BookId).ToHashSet();
+            var returnedLoanBookIds = returnedLoans.Select(l => l.BookId).ToHashSet();
+
+            ViewData["CurrentlyReading"] = shelves
+                .Where(s => s.ShelfStatus == "CurrentlyReading")
+                .Select(s => s.Book!).Where(b => b != null).ToList();
+
+            ViewData["WantToRead"] = shelves
+                .Where(s => s.ShelfStatus == "WantToRead")
+                .Select(s => s.Book!).Where(b => b != null).ToList();
+
+            ViewData["AlreadyRead"] = shelves
+                .Where(s => s.ShelfStatus == "AlreadyRead")
+                .Select(s => s.Book!).Where(b => b != null).ToList();
+
+            ViewData["ActiveLoanBookIds"] = activeLoanBookIds;
+            ViewData["ReturnedLoanBookIds"] = returnedLoanBookIds;
+
+            // ── 4. Gracie rating prompt ───────────────────────────────────────────────
             var ratedLoanIds = await _context.BookRatings
                 .Where(r => r.UserId == user.Id)
                 .Select(r => r.LoanId)
@@ -188,18 +267,13 @@ namespace AmazingGraceMVC.Controllers
                 && l.ReturnedAt > DateTime.UtcNow.AddHours(-24)
                 && !ratedLoanIds.Contains(l.LoanId));
 
-            if (recentReturn != null)
-            {
-                promptLoan = recentReturn;
-                isReturned = true;
-            }
+            if (recentReturn != null) { promptLoan = recentReturn; isReturned = true; }
             else
             {
                 promptLoan = loans.FirstOrDefault(l =>
                     l.ReturnedAt == null
                     && (DateTime.UtcNow - l.BorrowedAt).TotalDays >= 3
                     && !ratedLoanIds.Contains(l.LoanId));
-                isReturned = false;
             }
 
             if (promptLoan != null)
@@ -217,6 +291,102 @@ namespace AmazingGraceMVC.Controllers
             }
 
             return View(model);
+        }
+
+        // ─── GET: /Student/AddToShelf?bookId=5&status=WantToRead ─────────────────────
+        [HttpGet]
+        public async Task<IActionResult> AddToShelf(int bookId, string status = "WantToRead")
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Login", "Account");
+
+            var existing = await _context.ReadingShelves
+                .FirstOrDefaultAsync(s => s.UserId == user.Id && s.BookId == bookId);
+
+            if (existing != null)
+            {
+                existing.ShelfStatus = status;
+                if (status == "AlreadyRead") existing.FinishedAt = DateTime.UtcNow;
+            }
+            else
+            {
+                _context.ReadingShelves.Add(new ReadingShelf
+                {
+                    UserId = user.Id,
+                    BookId = bookId,
+                    ShelfStatus = status,
+                    AddedAt = DateTime.UtcNow,
+                    FinishedAt = status == "AlreadyRead" ? DateTime.UtcNow : null
+                });
+            }
+
+            await _context.SaveChangesAsync();
+
+            // Give RL a small reward for engagement
+            if (status == "AlreadyRead")
+                await _recommender.UpdateScoreAsync(user.Id, bookId, liked: true);
+
+            TempData["StudentSuccess"] = status switch
+            {
+                "CurrentlyReading" => "📖 Added to Currently Reading!",
+                "WantToRead" => "🔖 Added to your Want to Read list!",
+                "AlreadyRead" => "✅ Marked as Already Read! Gracie noted that too 💛",
+                _ => "Added to shelf!"
+            };
+
+            return Redirect(Request.Headers["Referer"].ToString()
+                   ?? Url.Action("MyBooks", "Student")!);
+        }
+
+        // ─── GET: /Student/MoveShelf?bookId=5&status=AlreadyRead ─────────────────────
+        [HttpGet]
+        public async Task<IActionResult> MoveShelf(int bookId, string status)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Login", "Account");
+
+            var shelf = await _context.ReadingShelves
+                .FirstOrDefaultAsync(s => s.UserId == user.Id && s.BookId == bookId);
+
+            if (shelf != null)
+            {
+                shelf.ShelfStatus = status;
+                if (status == "AlreadyRead") shelf.FinishedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+
+                if (status == "AlreadyRead")
+                    await _recommender.UpdateScoreAsync(user.Id, bookId, liked: true);
+            }
+
+            TempData["StudentSuccess"] = status switch
+            {
+                "CurrentlyReading" => "📖 Moved to Currently Reading!",
+                "AlreadyRead" => "✅ Marked as finished — amazing! 🎉",
+                "WantToRead" => "🔖 Moved to Want to Read.",
+                _ => "Shelf updated!"
+            };
+
+            return RedirectToAction("MyBooks", "Student");
+        }
+
+        // ─── GET: /Student/RemoveFromShelf?bookId=5 ───────────────────────────────────
+        [HttpGet]
+        public async Task<IActionResult> RemoveFromShelf(int bookId)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Login", "Account");
+
+            var shelf = await _context.ReadingShelves
+                .FirstOrDefaultAsync(s => s.UserId == user.Id && s.BookId == bookId);
+
+            if (shelf != null)
+            {
+                _context.ReadingShelves.Remove(shelf);
+                await _context.SaveChangesAsync();
+            }
+
+            TempData["StudentSuccess"] = "Removed from shelf.";
+            return RedirectToAction("MyBooks", "Student");
         }
 
         [HttpGet]
@@ -238,7 +408,7 @@ namespace AmazingGraceMVC.Controllers
 
             await _recommender.RecordRatingAsync(user.Id, bookId, loanId, rating, prompt);
 
-            TempData["StudentSuccess"] = rating switch
+            TempData["FeedbackToast"] = rating switch
             {
                 -1 => "Got it — Gracie won't recommend books like that anymore! 👍",
                 1 => "Gracie's noting that down! More similar picks coming your way 📚",
@@ -424,9 +594,10 @@ namespace AmazingGraceMVC.Controllers
 
             await _recommender.RecordFeedbackAsync(user.Id, bookId, liked, context);
 
-            TempData["StudentSuccess"] = liked
-                ? "👍 Thanks! Gracie has boosted similar books for you."
-                : "👎 Got it! Gracie will avoid books like this.";
+            TempData["FeedbackToast"] = liked
+            ? "👍 Thanks! Gracie has boosted similar books for you."
+            : "👎 Got it! Gracie will avoid books like this.";
+
 
             // Return to wherever the user came from
             return Redirect(Request.Headers["Referer"].ToString()
@@ -457,9 +628,9 @@ namespace AmazingGraceMVC.Controllers
             foreach (var tx in recentRecs)
                 await _recommender.RecordFeedbackAsync(user.Id, tx.BookId, liked, context);
 
-            TempData["StudentSuccess"] = liked
-                ? "💛 Gracie is so glad you're enjoying the picks! More on the way."
-                : "📝 Thanks for the honest feedback — Gracie is already adjusting!";
+            TempData["FeedbackToast"] = liked
+            ? "💛 Gracie is so glad you're enjoying the picks! More on the way."
+            : "📝 Thanks for the honest feedback — Gracie is already adjusting!";
 
             return Redirect(Request.Headers["Referer"].ToString()
                    ?? Url.Action("Index", "Student")!);

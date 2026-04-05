@@ -24,6 +24,7 @@ namespace AmazingGraceMVC.Data
         public DbSet<Account> Accounts { get; set; }
         public DbSet<BookScore> BookScores { get; set; } // ← ADDED
         public DbSet<BookRating> BookRatings { get; set; }
+        public DbSet<ReadingShelf> ReadingShelves { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -36,6 +37,22 @@ namespace AmazingGraceMVC.Data
             builder.Entity<SystemParameters>()
                 .Property(x => x.LostBookFee)
                 .HasPrecision(18, 2);
+
+            builder.Entity<ReadingShelf>(entity =>
+            {
+                entity.HasKey(r => r.Id);
+                entity.Property(r => r.UserId).IsRequired().HasMaxLength(450);
+                entity.Property(r => r.ShelfStatus).IsRequired().HasMaxLength(30);
+
+                entity.HasOne(r => r.Book)
+                      .WithMany()
+                      .HasForeignKey(r => r.BookId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                // One shelf entry per student per book
+                entity.HasIndex(r => new { r.UserId, r.BookId }).IsUnique();
+                entity.HasIndex(r => new { r.UserId, r.ShelfStatus });
+            });
 
             builder.Entity<BookRating>(entity =>
             {

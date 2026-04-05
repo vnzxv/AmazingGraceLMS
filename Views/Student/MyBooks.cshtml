@@ -1,10 +1,16 @@
+@using AmazingGraceMVC.Models.Entities
 @model List<AmazingGraceMVC.Models.Student.BorrowedBook>
 @{
     Layout = "~/Views/Shared/Student/_StudentLayout.cshtml";
-    ViewData["Title"] = "My Borrowed Books";
+    ViewData["Title"] = "My Books";
     ViewData["ActivePage"] = "MyBooks";
 
-    // Gracie rating prompt data (set by controller for most recent unrated loan)
+    // Reading shelf data from controller
+    var currentlyReading = ViewData["CurrentlyReading"] as List<Book> ?? new();
+    var wantToRead = ViewData["WantToRead"] as List<Book> ?? new();
+    var alreadyRead = ViewData["AlreadyRead"] as List<Book> ?? new();
+
+    // Gracie rating prompt
     var ratingLoanId = ViewData["RatingLoanId"] as int?;
     var ratingBookId = ViewData["RatingBookId"] as int?;
     var ratingTitle = ViewData["RatingBookTitle"] as string;
@@ -15,40 +21,61 @@
 }
 
 <style>
-    .category-nav {
+    /* ── Tab bar ─────────────────────────────────────────────────── */
+    .mybooks-tabs {
         display: flex;
-        gap: 15px;
-        margin-bottom: 30px;
-        padding-left: 10px;
+        gap: 10px;
+        margin-bottom: 26px;
         flex-wrap: wrap;
     }
 
-    .category-pill {
-        background: rgba(255,255,255,0.6);
-        padding: 10px 25px;
+    .mybooks-tab-btn {
+        padding: 10px 22px;
         border-radius: 50px;
-        text-decoration: none;
-        font-weight: 700;
+        border: none;
+        font-weight: 800;
+        font-size: 0.88rem;
+        cursor: pointer;
+        transition: all 0.22s;
+        background: rgba(255,255,255,0.6);
         color: #1e293b;
         display: flex;
         align-items: center;
-        gap: 8px;
-        transition: 0.3s;
-        border: 1px solid rgba(255,255,255,0.3);
-        white-space: nowrap;
+        gap: 7px;
     }
 
-        .category-pill:hover {
-            background: rgba(255,255,255,0.9);
-            transform: translateY(-2px);
+        .mybooks-tab-btn .tab-count {
+            background: rgba(0,0,0,0.08);
+            border-radius: 99px;
+            padding: 1px 8px;
+            font-size: 0.72rem;
         }
 
+        .mybooks-tab-btn.active {
+            background: #5c6bc0;
+            color: #fbbf24;
+        }
+
+            .mybooks-tab-btn.active .tab-count {
+                background: rgba(255,255,255,0.25);
+                color: white;
+            }
+
+    .mybooks-tab-content {
+        display: none;
+    }
+
+        .mybooks-tab-content.active {
+            display: block;
+        }
+
+    /* ── Shared card shell ───────────────────────────────────────── */
     .borrow-card {
         background: rgba(255,255,255,0.4);
         backdrop-filter: blur(15px);
         border-radius: 50px;
-        padding: 40px 50px;
-        min-height: 400px;
+        padding: 36px 44px;
+        min-height: 360px;
         border: 1px solid rgba(255,255,255,0.2);
         position: relative;
         box-shadow: 0 10px 30px rgba(0,0,0,0.05);
@@ -56,32 +83,44 @@
 
     .card-header-text {
         font-weight: 800;
-        font-size: 1.5rem;
+        font-size: 1.3rem;
         color: #111827;
-        margin-bottom: 30px;
+        margin-bottom: 6px;
     }
 
-    .empty-state-text {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%,-50%);
-        font-size: 1.2rem;
-        font-weight: 700;
-        color: #4b5563;
+    .card-header-sub {
+        font-size: 0.82rem;
+        color: #64748b;
+        font-weight: 600;
+        margin-bottom: 26px;
+    }
+
+    .empty-state-box {
         text-align: center;
-        white-space: nowrap;
+        padding: 48px 20px;
+        color: #94a3b8;
     }
 
-    /* ── Book loan card ──────────────────────────────────────────── */
+        .empty-state-box .empty-icon {
+            font-size: 2.8rem;
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .empty-state-box p {
+            font-size: 0.92rem;
+            font-weight: 600;
+            line-height: 1.6;
+        }
+
+    /* ── Loan card ───────────────────────────────────────────────── */
     .book-loan-card {
         background: rgba(255,255,255,0.85);
-        width: 420px;
         display: flex;
         gap: 20px;
-        padding: 24px;
-        border-radius: 30px;
-        margin-bottom: 16px;
+        padding: 22px;
+        border-radius: 26px;
+        margin-bottom: 14px;
         box-shadow: 0 4px 12px rgba(0,0,0,0.05);
         transition: transform 0.2s;
         position: relative;
@@ -91,60 +130,6 @@
             transform: translateY(-2px);
         }
 
-    /* ── Gracie rating nudge on the card ─────────────────────────── */
-    .gracie-rate-nudge {
-        margin-top: 14px;
-        padding: 12px 14px;
-        background: linear-gradient(135deg, #fef9c3, #fef3c7);
-        border: 1.5px solid #fde68a;
-        border-radius: 14px;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .gracie-rate-nudge-avatar {
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
-        background: linear-gradient(135deg, #f59e0b, #ef4444);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 14px;
-        flex-shrink: 0;
-        box-shadow: 0 2px 8px rgba(245,158,11,0.3);
-    }
-
-    .gracie-rate-nudge-text {
-        flex: 1;
-        font-size: 0.78rem;
-        font-weight: 700;
-        color: #78350f;
-        line-height: 1.4;
-    }
-
-    .gracie-rate-nudge-btn {
-        padding: 6px 14px;
-        border-radius: 99px;
-        border: none;
-        font-weight: 800;
-        font-size: 0.75rem;
-        cursor: pointer;
-        background: #f59e0b;
-        color: white;
-        white-space: nowrap;
-        transition: background 0.2s;
-        text-decoration: none;
-        display: inline-block;
-    }
-
-        .gracie-rate-nudge-btn:hover {
-            background: #d97706;
-            color: white;
-        }
-
-    /* ── Badges ──────────────────────────────────────────────────── */
     .status-badge {
         display: inline-block;
         padding: 4px 14px;
@@ -174,6 +159,199 @@
         color: #991b1b;
     }
 
+    /* ── Gracie nudge on loan card ───────────────────────────────── */
+    .gracie-rate-nudge {
+        margin-top: 12px;
+        padding: 10px 12px;
+        background: linear-gradient(135deg,#fef9c3,#fef3c7);
+        border: 1.5px solid #fde68a;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .gracie-rate-nudge-avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: linear-gradient(135deg,#f59e0b,#ef4444);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        flex-shrink: 0;
+    }
+
+    .gracie-rate-nudge-text {
+        flex: 1;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: #78350f;
+        line-height: 1.4;
+    }
+
+    .gracie-rate-nudge-btn {
+        padding: 5px 12px;
+        border-radius: 99px;
+        border: none;
+        font-weight: 800;
+        font-size: 0.72rem;
+        cursor: pointer;
+        background: #f59e0b;
+        color: white;
+        white-space: nowrap;
+        transition: background 0.2s;
+        text-decoration: none;
+        display: inline-block;
+    }
+
+        .gracie-rate-nudge-btn:hover {
+            background: #d97706;
+            color: white;
+        }
+
+    /* ── Shelf book grid ─────────────────────────────────────────── */
+    .shelf-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+        gap: 18px;
+    }
+
+    .shelf-book-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        position: relative;
+        transition: transform 0.2s;
+    }
+
+        .shelf-book-card:hover {
+            transform: translateY(-5px);
+        }
+
+    .shelf-book-cover {
+        width: 100%;
+        aspect-ratio: 2/3;
+        object-fit: cover;
+        border-radius: 10px;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+        display: block;
+        background: #e2e8f0;
+    }
+
+    .shelf-book-title {
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #1e293b;
+        text-align: center;
+        margin-top: 7px;
+        line-height: 1.3;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .shelf-book-author {
+        font-size: 0.64rem;
+        color: #64748b;
+        text-align: center;
+        margin-top: 2px;
+    }
+
+    /* ── Remove from shelf button ────────────────────────────────── */
+    .shelf-remove-btn {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: rgba(239,68,68,0.85);
+        color: white;
+        border: none;
+        cursor: pointer;
+        font-size: 0.6rem;
+        font-weight: 900;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.2s;
+    }
+
+    .shelf-book-card:hover .shelf-remove-btn {
+        display: flex;
+    }
+
+    .shelf-remove-btn:hover {
+        background: #dc2626;
+    }
+
+    /* ── Move shelf dropdown ─────────────────────────────────────── */
+    .shelf-move-row {
+        display: flex;
+        gap: 5px;
+        margin-top: 6px;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    .shelf-move-btn {
+        padding: 3px 8px;
+        border-radius: 99px;
+        border: none;
+        font-size: 0.62rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.18s;
+        text-decoration: none;
+        display: inline-block;
+    }
+
+    .smb-reading {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+
+    .smb-want {
+        background: #f3f4f6;
+        color: #374151;
+    }
+
+    .smb-done {
+        background: #d1fae5;
+        color: #065f46;
+    }
+
+    .shelf-move-btn:hover {
+        transform: translateY(-2px);
+        opacity: 0.85;
+    }
+
+    /* ── Add to shelf button (on book cards in browse) ───────────── */
+    .add-to-shelf-btn {
+        padding: 8px 20px;
+        border-radius: 99px;
+        border: none;
+        font-size: 0.82rem;
+        font-weight: 800;
+        cursor: pointer;
+        background: #5c6bc0;
+        color: white;
+        margin-top: 12px;
+        transition: all 0.2s;
+        display: inline-block;
+        text-decoration: none;
+    }
+
+        .add-to-shelf-btn:hover {
+            background: #4f5fa8;
+            transform: translateY(-2px);
+            color: white;
+        }
+
+    /* ── Alert messages ──────────────────────────────────────────── */
     .alert-error {
         background: #fdecea;
         color: #b71c1c;
@@ -182,7 +360,6 @@
         margin-bottom: 20px;
         font-weight: 700;
         border: 1px solid #f87171;
-        font-size: 0.95rem;
     }
 
     .alert-success {
@@ -193,32 +370,10 @@
         margin-bottom: 20px;
         font-weight: 700;
         border: 1px solid #86efac;
-        font-size: 0.95rem;
     }
-
-    .back-arrow {
-        position: absolute;
-        bottom: 30px;
-        right: 40px;
-        font-size: 1.4rem;
-        color: #1e293b;
-        cursor: pointer;
-        transition: 0.2s;
-        text-decoration: none;
-    }
-
-        .back-arrow:hover {
-            transform: translateX(-5px);
-        }
 </style>
 
-<div class="category-nav">
-    <a href="#" class="category-pill">🏛️ History</a>
-    <a href="#" class="category-pill">🌍 Non-Fiction</a>
-    <a href="#" class="category-pill">🖋️ Fiction</a>
-    <a href="#" class="category-pill">🎨 Arts and Music</a>
-</div>
-
+@* Alert messages *@
 @if (TempData["StudentError"] != null)
 {
     <div class="alert-error">⚠️ @TempData["StudentError"]</div>
@@ -232,10 +387,28 @@
     <div class="alert-error">⚠️ @TempData["ErrorMessage"]</div>
 }
 
-<div class="borrow-card">
-    <div class="card-header-text">Book Borrowing Summary</div>
+<!-- Tab bar -->
+<div class="mybooks-tabs">
+    <button class="mybooks-tab-btn active" onclick="switchMyBooksTab('loans', this)">
+        📋 My Loans <span class="tab-count">@Model?.Count</span>
+    </button>
+    <button class="mybooks-tab-btn" onclick="switchMyBooksTab('reading', this)">
+        📖 Currently Reading <span class="tab-count">@currentlyReading.Count</span>
+    </button>
+    <button class="mybooks-tab-btn" onclick="switchMyBooksTab('want', this)">
+        🔖 Want to Read <span class="tab-count">@wantToRead.Count</span>
+    </button>
+    <button class="mybooks-tab-btn" onclick="switchMyBooksTab('done', this)">
+        ✅ Already Read <span class="tab-count">@alreadyRead.Count</span>
+    </button>
+</div>
 
-    <div style="display:flex; flex-wrap:wrap; gap:20px;">
+<!-- ── TAB 1: My Loans ──────────────────────────────────────────────────── -->
+<div id="tab-loans" class="mybooks-tab-content active">
+    <div class="borrow-card">
+        <div class="card-header-text">Book Borrowing Summary</div>
+        <div class="card-header-sub">Your official library loan history</div>
+
         @if (Model != null && Model.Any())
         {
             @foreach (var book in Model)
@@ -243,6 +416,7 @@
                 bool isReturned = book.IsReturned;
                 bool isUpcoming = !isReturned && book.PickupDate > DateTime.Today;
                 bool isOverdue = !isReturned && book.DueDate < DateTime.Today;
+                bool showNudge = showRating && ratingLoanId == book.LoanId;
 
                 string badgeClass, badgeLabel;
                 if (isReturned) { badgeClass = "badge-returned"; badgeLabel = "✅ Returned"; }
@@ -250,46 +424,33 @@
                 else if (isOverdue) { badgeClass = "badge-overdue"; badgeLabel = "⚠️ Overdue"; }
                 else { badgeClass = "badge-active"; badgeLabel = "📖 Active Loan"; }
 
-                // Should we show a Gracie nudge on this specific card?
-                bool showNudge = showRating && ratingBookId == book.LoanId;
-
                 <div class="book-loan-card">
-                    <div style="display:flex; flex-direction:column; width:100%;">
-                        <div style="display:flex; gap:20px;">
-                            <img src="@(string.IsNullOrEmpty(book.ImagePath) ? "/images/book_placeholder.png" : book.ImagePath)"
-                                 style="width:100px;height:130px;border-radius:16px;object-fit:cover;flex-shrink:0;"
-                                 onerror="this.src='/images/book_placeholder.png'" />
+                    <img src="@(string.IsNullOrEmpty(book.ImagePath) ? "/images/book_placeholder.png" : book.ImagePath)"
+                         style="width:90px;height:118px;border-radius:14px;object-fit:cover;flex-shrink:0;"
+                         onerror="this.src='/images/book_placeholder.png'" />
 
-                            <div style="flex:1;display:flex;flex-direction:column;justify-content:center;">
-                                <span style="background:#e2e8f0;padding:4px 12px;border-radius:20px;
-                                                     font-size:0.78rem;font-weight:800;align-self:flex-start;
-                                                     margin-bottom:8px;color:#1e293b;">
-                                    @book.Title
-                                </span>
-                                <span class="status-badge @badgeClass">@badgeLabel</span>
-                                <p style="margin-top:10px;color:#475569;font-size:0.82rem;font-weight:600;">
-                                    Due: <span style="color:#ef4444;font-weight:800;">@book.DueDate.ToString("MMMM dd, yyyy")</span>
-                                </p>
-                                @if (isUpcoming && !isReturned)
-                                {
-                                    <p style="font-size:0.78rem;color:#92400e;margin-top:4px;font-weight:600;">
-                                        Waiting for librarian confirmation.
-                                    </p>
-                                }
-                            </div>
+                    <div style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+                        <div style="font-weight:800; font-size:0.95rem; color:#1e293b; margin-bottom:4px;">
+                            @book.Title
                         </div>
+                        <span class="status-badge @badgeClass">@badgeLabel</span>
+                        <p style="margin-top:8px; color:#475569; font-size:0.82rem; font-weight:600;">
+                            Due: <span style="color:#ef4444; font-weight:800;">@book.DueDate.ToString("MMMM dd, yyyy")</span>
+                        </p>
+                        @if (isUpcoming && !isReturned)
+                        {
+                            <p style="font-size:0.75rem; color:#92400e; margin-top:3px; font-weight:600;">
+                                Waiting for librarian confirmation.
+                            </p>
+                        }
 
-                        @* ── Gracie rating nudge (shown only on the unrated loan) ── *@
+                        @* Gracie rating nudge *@
                         @if (showNudge)
                         {
                             <div class="gracie-rate-nudge">
                                 <div class="gracie-rate-nudge-avatar">📚</div>
-                                <div class="gracie-rate-nudge-text">
-                                    Gracie wants to know — how's this read going?
-                                </div>
-                                <button class="gracie-rate-nudge-btn" onclick="openRatingModal()">
-                                    Rate it 💛
-                                </button>
+                                <div class="gracie-rate-nudge-text">Gracie wants to know — how's this one?</div>
+                                <button class="gracie-rate-nudge-btn" onclick="openRatingModal()">Rate it 💛</button>
                             </div>
                         }
                     </div>
@@ -298,16 +459,138 @@
         }
         else
         {
-            <div class="empty-state-text">📚 You haven't borrowed any books yet!</div>
+            <div class="empty-state-box">
+                <span class="empty-icon">📋</span>
+                <p>You haven't borrowed any books yet!<br />Head to the library and grab something great.</p>
+            </div>
         }
     </div>
-
-    <a href="@Url.Action("Index", "Student")" class="back-arrow">
-        <i class="fa-solid fa-arrow-left"></i>
-    </a>
 </div>
 
-@* ── Gracie Rating Modal ─────────────────────────────────────────────────── *@
+<!-- ── TAB 2: Currently Reading ────────────────────────────────────────── -->
+<div id="tab-reading" class="mybooks-tab-content">
+    <div class="borrow-card">
+        <div class="card-header-text">Currently Reading 📖</div>
+        <div class="card-header-sub">Books you're in the middle of right now</div>
+
+        @if (currentlyReading.Any())
+        {
+            <div class="shelf-grid">
+                @foreach (var book in currentlyReading)
+                {
+                    <div class="shelf-book-card">
+                        <a href="@Url.Action("Details", "Student", new { id = book.BookId })">
+                            <img class="shelf-book-cover"
+                                 src="@book.BookCoverUrl" alt="@book.Title"
+                                 onerror="this.src='/images/book_placeholder.png'" />
+                        </a>
+                        <a href="@Url.Action("RemoveFromShelf", "Student", new { bookId = book.BookId })"
+                           class="shelf-remove-btn" title="Remove">✕</a>
+                        <p class="shelf-book-title">@book.Title</p>
+                        <p class="shelf-book-author">@book.Author</p>
+                        <div class="shelf-move-row">
+                            <a href="@Url.Action("MoveShelf", "Student", new { bookId = book.BookId, status = "AlreadyRead" })"
+                               class="shelf-move-btn smb-done">✅ Done</a>
+                            <a href="@Url.Action("MoveShelf", "Student", new { bookId = book.BookId, status = "WantToRead" })"
+                               class="shelf-move-btn smb-want">🔖 Wishlist</a>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="empty-state-box">
+                <span class="empty-icon">📖</span>
+                <p>Nothing here yet!<br />Find a book and tap <strong>"Currently Reading"</strong> to add it here.</p>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- ── TAB 3: Want to Read ──────────────────────────────────────────────── -->
+<div id="tab-want" class="mybooks-tab-content">
+    <div class="borrow-card">
+        <div class="card-header-text">Want to Read 🔖</div>
+        <div class="card-header-sub">Your personal reading wishlist</div>
+
+        @if (wantToRead.Any())
+        {
+            <div class="shelf-grid">
+                @foreach (var book in wantToRead)
+                {
+                    <div class="shelf-book-card">
+                        <a href="@Url.Action("Details", "Student", new { id = book.BookId })">
+                            <img class="shelf-book-cover"
+                                 src="@book.BookCoverUrl" alt="@book.Title"
+                                 onerror="this.src='/images/book_placeholder.png'" />
+                        </a>
+                        <a href="@Url.Action("RemoveFromShelf", "Student", new { bookId = book.BookId })"
+                           class="shelf-remove-btn" title="Remove">✕</a>
+                        <p class="shelf-book-title">@book.Title</p>
+                        <p class="shelf-book-author">@book.Author</p>
+                        <div class="shelf-move-row">
+                            <a href="@Url.Action("MoveShelf", "Student", new { bookId = book.BookId, status = "CurrentlyReading" })"
+                               class="shelf-move-btn smb-reading">📖 Reading</a>
+                            <a href="@Url.Action("Borrow", "Student", new { id = book.BookId })"
+                               class="shelf-move-btn" style="background:#fef9c3;color:#78350f;">📚 Borrow</a>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="empty-state-box">
+                <span class="empty-icon">🔖</span>
+                <p>Your wishlist is empty!<br />Browse books and tap <strong>"Want to Read"</strong> to save them here.</p>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- ── TAB 4: Already Read ──────────────────────────────────────────────── -->
+<div id="tab-done" class="mybooks-tab-content">
+    <div class="borrow-card">
+        <div class="card-header-text">Already Read ✅</div>
+        <div class="card-header-sub">
+            @alreadyRead.Count book@(alreadyRead.Count != 1 ? "s" : "") finished — great work! 🎉
+        </div>
+
+        @if (alreadyRead.Any())
+        {
+            <div class="shelf-grid">
+                @foreach (var book in alreadyRead)
+                {
+                    <div class="shelf-book-card">
+                        <a href="@Url.Action("Details", "Student", new { id = book.BookId })">
+                            <img class="shelf-book-cover"
+                                 src="@book.BookCoverUrl" alt="@book.Title"
+                                 onerror="this.src='/images/book_placeholder.png'" />
+                        </a>
+                        <a href="@Url.Action("RemoveFromShelf", "Student", new { bookId = book.BookId })"
+                           class="shelf-remove-btn" title="Remove">✕</a>
+                        <p class="shelf-book-title">@book.Title</p>
+                        <p class="shelf-book-author">@book.Author</p>
+                        <div class="shelf-move-row">
+                            <a href="@Url.Action("MoveShelf", "Student", new { bookId = book.BookId, status = "CurrentlyReading" })"
+                               class="shelf-move-btn smb-reading">📖 Re-read</a>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="empty-state-box">
+                <span class="empty-icon">✅</span>
+                <p>No finished books yet!<br />When you're done with a book, mark it as <strong>"Already Read"</strong>.</p>
+            </div>
+        }
+    </div>
+</div>
+
+@* ── Gracie Rating Modal ── *@
 @if (showRating)
 {
     ViewData["RatingLoanId"] = ratingLoanId;
@@ -321,11 +604,18 @@
 
 @section Scripts {
     <script>
+        function switchMyBooksTab(tabId, btn) {
+            document.querySelectorAll('.mybooks-tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.mybooks-tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('tab-' + tabId).classList.add('active');
+            btn.classList.add('active');
+        }
+
         function openRatingModal() {
             const bd = document.getElementById('ratingBackdrop');
             if (bd) { bd.style.display = 'flex'; sessionStorage.removeItem('ratingSkipped_@ratingLoanId'); }
         }
-        // Auto-show modal 1.2s after page load (if not skipped this session)
+
         @if (showRating)
         {
                 <text>

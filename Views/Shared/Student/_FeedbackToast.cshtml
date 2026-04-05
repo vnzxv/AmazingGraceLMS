@@ -1,0 +1,118 @@
+﻿@*
+    Views/Shared/Student/_FeedbackToast.cshtml
+
+    Floating bottom-right toast for like/dislike/rating feedback.
+    Include ONCE in _StudentLayout.cshtml just before </body>.
+
+    Reads TempData["FeedbackToast"] — set only by:
+      • BookFeedback
+      • GracieFeedback
+      • RateBook
+
+    Auto-dismisses after 3.5 seconds. Never shows inside a form card.
+*@
+
+@{
+    var feedbackMsg = TempData["FeedbackToast"]?.ToString();
+}
+
+@if (!string.IsNullOrEmpty(feedbackMsg))
+{
+    <style>
+        .feedback-toast {
+            position: fixed;
+            bottom: 110px; /* sits above the Gracie FAB */
+            right: 28px;
+            z-index: 2000;
+            background: white;
+            border-radius: 18px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.14), 0 2px 8px rgba(92,107,192,0.12);
+            padding: 0;
+            overflow: hidden;
+            min-width: 260px;
+            max-width: 320px;
+            transform: translateY(20px) scale(0.95);
+            opacity: 0;
+            animation: toastSlideIn 0.4s cubic-bezier(0.25,1,0.5,1) 0.1s forwards, toastFadeOut 0.4s ease 3.2s forwards;
+        }
+
+        @@keyframes toastSlideIn {
+            to {
+                transform: translateY(0) scale(1);
+                opacity: 1;
+            }
+        }
+
+        @@keyframes toastFadeOut {
+            to {
+                transform: translateY(10px) scale(0.97);
+                opacity: 0;
+            }
+        }
+
+        .feedback-toast-strip {
+            height: 4px;
+            background: linear-gradient(90deg, #f59e0b, #ef4444);
+        }
+
+        .feedback-toast-body {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            padding: 13px 16px;
+        }
+
+        .feedback-toast-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #f59e0b, #ef4444);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            flex-shrink: 0;
+        }
+
+        .feedback-toast-text {
+            flex: 1;
+            font-size: 0.83rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.45;
+        }
+
+        .feedback-toast-close {
+            background: none;
+            border: none;
+            color: #94a3b8;
+            font-size: 0.8rem;
+            cursor: pointer;
+            padding: 0;
+            flex-shrink: 0;
+            line-height: 1;
+            transition: color 0.15s;
+        }
+
+            .feedback-toast-close:hover {
+                color: #64748b;
+            }
+    </style>
+
+    <div class="feedback-toast" id="feedbackToast">
+        <div class="feedback-toast-strip"></div>
+        <div class="feedback-toast-body">
+            <div class="feedback-toast-icon">📚</div>
+            <div class="feedback-toast-text">@feedbackMsg</div>
+            <button class="feedback-toast-close" onclick="this.closest('#feedbackToast').remove()">✕</button>
+        </div>
+    </div>
+
+    <script>
+        // Auto-remove after animation completes
+        setTimeout(() => {
+            const t = document.getElementById('feedbackToast');
+            if (t) t.remove();
+        }, 3700);
+    </script>
+}
