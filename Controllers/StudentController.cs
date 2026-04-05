@@ -168,6 +168,8 @@ namespace AmazingGraceMVC.Controllers
                 PickupDate = l.BorrowedAt,
                 DueDate = l.DueAt ?? l.BorrowedAt.AddDays(7),
                 IsReturned = l.ReturnedAt != null,
+                Status = l.Status ?? "Pending",           
+                ReservationStatus = l.ReservationStatus ?? "PendingPickup" 
             }).ToList();
 
             // ── 2. Auto-sync loans → ReadingShelf ────────────────────────────────────
@@ -675,17 +677,6 @@ namespace AmazingGraceMVC.Controllers
             // In Search() action:
             ViewData["AllBooks"] = await _context.Books.OrderBy(b => b.Title).ToListAsync();
             return View("Recommended", viewModel);
-        }
-
-        public async Task<IActionResult> Details(int id)
-        {
-            var book = await _context.Books.FindAsync(id);
-            if (book == null) return NotFound();
-
-            ViewData["UserName"] = (await _userManager.GetUserAsync(User))?.FirstName ?? "Student";
-            ViewData["UserRole"] = "Student";
-            ViewData["ActivePage"] = "Recommended";
-            return View(book);
         }
 
         // ── Borrow GET — loads the borrow form ───────────────────────────────

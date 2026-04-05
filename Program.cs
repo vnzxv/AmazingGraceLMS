@@ -3,7 +3,7 @@ using AmazingGraceMVC.Areas.Identity.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using AmazingGraceMVC.Models.Entities;
-using AmazingGraceMVC.Services; // ← ADDED
+using AmazingGraceMVC.Services; 
 
 var builder = WebApplication.CreateBuilder(args);
 

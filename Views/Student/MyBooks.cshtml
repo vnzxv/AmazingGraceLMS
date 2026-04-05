@@ -5,12 +5,10 @@
     ViewData["Title"] = "My Books";
     ViewData["ActivePage"] = "MyBooks";
 
-    // Reading shelf data from controller
     var currentlyReading = ViewData["CurrentlyReading"] as List<Book> ?? new();
     var wantToRead = ViewData["WantToRead"] as List<Book> ?? new();
     var alreadyRead = ViewData["AlreadyRead"] as List<Book> ?? new();
 
-    // Gracie rating prompt
     var ratingLoanId = ViewData["RatingLoanId"] as int?;
     var ratingBookId = ViewData["RatingBookId"] as int?;
     var ratingTitle = ViewData["RatingBookTitle"] as string;
@@ -21,7 +19,6 @@
 }
 
 <style>
-    /* ── Tab bar ─────────────────────────────────────────────────── */
     .mybooks-tabs {
         display: flex;
         gap: 10px;
@@ -69,7 +66,6 @@
             display: block;
         }
 
-    /* ── Shared card shell ───────────────────────────────────────── */
     .borrow-card {
         background: rgba(255,255,255,0.4);
         backdrop-filter: blur(15px);
@@ -113,7 +109,6 @@
             line-height: 1.6;
         }
 
-    /* ── Loan card ───────────────────────────────────────────────── */
     .book-loan-card {
         background: rgba(255,255,255,0.85);
         display: flex;
@@ -149,6 +144,11 @@
         color: #854d0e;
     }
 
+    .badge-confirmed {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+
     .badge-returned {
         background: #e0e7ff;
         color: #3730a3;
@@ -159,7 +159,11 @@
         color: #991b1b;
     }
 
-    /* ── Gracie nudge on loan card ───────────────────────────────── */
+    .badge-expired {
+        background: #f3f4f6;
+        color: #6b7280;
+    }
+
     .gracie-rate-nudge {
         margin-top: 12px;
         padding: 10px 12px;
@@ -211,10 +215,9 @@
             color: white;
         }
 
-    /* ── Shelf book grid ─────────────────────────────────────────── */
     .shelf-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+        grid-template-columns: repeat(auto-fill,minmax(110px,1fr));
         gap: 18px;
     }
 
@@ -260,7 +263,6 @@
         margin-top: 2px;
     }
 
-    /* ── Remove from shelf button ────────────────────────────────── */
     .shelf-remove-btn {
         position: absolute;
         top: 5px;
@@ -288,7 +290,6 @@
         background: #dc2626;
     }
 
-    /* ── Move shelf dropdown ─────────────────────────────────────── */
     .shelf-move-row {
         display: flex;
         gap: 5px;
@@ -329,29 +330,6 @@
         opacity: 0.85;
     }
 
-    /* ── Add to shelf button (on book cards in browse) ───────────── */
-    .add-to-shelf-btn {
-        padding: 8px 20px;
-        border-radius: 99px;
-        border: none;
-        font-size: 0.82rem;
-        font-weight: 800;
-        cursor: pointer;
-        background: #5c6bc0;
-        color: white;
-        margin-top: 12px;
-        transition: all 0.2s;
-        display: inline-block;
-        text-decoration: none;
-    }
-
-        .add-to-shelf-btn:hover {
-            background: #4f5fa8;
-            transform: translateY(-2px);
-            color: white;
-        }
-
-    /* ── Alert messages ──────────────────────────────────────────── */
     .alert-error {
         background: #fdecea;
         color: #b71c1c;
@@ -373,7 +351,7 @@
     }
 </style>
 
-@* Alert messages *@
+@* Alerts *@
 @if (TempData["StudentError"] != null)
 {
     <div class="alert-error">⚠️ @TempData["StudentError"]</div>
@@ -389,40 +367,48 @@
 
 <!-- Tab bar -->
 <div class="mybooks-tabs">
-    <button class="mybooks-tab-btn active" onclick="switchMyBooksTab('loans', this)">
+    <button class="mybooks-tab-btn active" onclick="switchMyBooksTab('loans',this)">
         📋 My Loans <span class="tab-count">@Model?.Count</span>
     </button>
-    <button class="mybooks-tab-btn" onclick="switchMyBooksTab('reading', this)">
+    <button class="mybooks-tab-btn" onclick="switchMyBooksTab('reading',this)">
         📖 Currently Reading <span class="tab-count">@currentlyReading.Count</span>
     </button>
-    <button class="mybooks-tab-btn" onclick="switchMyBooksTab('want', this)">
+    <button class="mybooks-tab-btn" onclick="switchMyBooksTab('want',this)">
         🔖 Want to Read <span class="tab-count">@wantToRead.Count</span>
     </button>
-    <button class="mybooks-tab-btn" onclick="switchMyBooksTab('done', this)">
+    <button class="mybooks-tab-btn" onclick="switchMyBooksTab('done',this)">
         ✅ Already Read <span class="tab-count">@alreadyRead.Count</span>
     </button>
 </div>
 
-<!-- ── TAB 1: My Loans ──────────────────────────────────────────────────── -->
+<!-- ── TAB 1: My Loans ─────────────────────────────────────────────── -->
 <div id="tab-loans" class="mybooks-tab-content active">
     <div class="borrow-card">
         <div class="card-header-text">Book Borrowing Summary</div>
         <div class="card-header-sub">Your official library loan history</div>
 
-        @if (Model != null && Model.Any())
-        {
-            @foreach (var book in Model)
-            {
-                bool isReturned = book.IsReturned;
-                bool isUpcoming = !isReturned && book.PickupDate > DateTime.Today;
-                bool isOverdue = !isReturned && book.DueDate < DateTime.Today;
-                bool showNudge = showRating && ratingLoanId == book.LoanId;
+@if (Model != null && Model.Any())
+{
+    foreach (var book in Model)
+    {
+        bool isReturned = book.IsReturned;
+        bool isExpired = book.Status == "Expired";
+        bool isPending = !isReturned && !isExpired
+        && (book.ReservationStatus == "PendingPickup"
+        || book.Status == "Pending");
+        bool isConfirmed = !isReturned && !isExpired && !isPending
+        && (book.ReservationStatus == "Borrowed"
+        || book.Status == "Borrowed");
+        bool isOverdue = isConfirmed && book.DueDate < DateTime.Today;
+        bool showNudge = showRating && ratingLoanId == book.LoanId;
 
-                string badgeClass, badgeLabel;
-                if (isReturned) { badgeClass = "badge-returned"; badgeLabel = "✅ Returned"; }
-                else if (isUpcoming) { badgeClass = "badge-pending"; badgeLabel = "⏳ Pending Pickup"; }
-                else if (isOverdue) { badgeClass = "badge-overdue"; badgeLabel = "⚠️ Overdue"; }
-                else { badgeClass = "badge-active"; badgeLabel = "📖 Active Loan"; }
+        string badgeClass, badgeLabel;
+        if (isReturned) { badgeClass = "badge-returned"; badgeLabel = "✅ Returned"; }
+        else if (isExpired) { badgeClass = "badge-expired"; badgeLabel = "❌ Reservation Expired"; }
+        else if (isPending) { badgeClass = "badge-pending"; badgeLabel = "⏳ Awaiting Librarian Confirmation"; }
+        else if (isOverdue) { badgeClass = "badge-overdue"; badgeLabel = "⚠️ Overdue"; }
+        else if (isConfirmed) { badgeClass = "badge-active"; badgeLabel = "📖 Active Loan"; }
+        else { badgeClass = "badge-active"; badgeLabel = "📖 Active Loan"; }
 
                 <div class="book-loan-card">
                     <img src="@(string.IsNullOrEmpty(book.ImagePath) ? "/images/book_placeholder.png" : book.ImagePath)"
@@ -433,14 +419,38 @@
                         <div style="font-weight:800; font-size:0.95rem; color:#1e293b; margin-bottom:4px;">
                             @book.Title
                         </div>
+
                         <span class="status-badge @badgeClass">@badgeLabel</span>
+
                         <p style="margin-top:8px; color:#475569; font-size:0.82rem; font-weight:600;">
-                            Due: <span style="color:#ef4444; font-weight:800;">@book.DueDate.ToString("MMMM dd, yyyy")</span>
+                            Due: <span style="color:#ef4444; font-weight:800;">
+                                @book.DueDate.ToString("MMMM dd, yyyy")
+                            </span>
                         </p>
-                        @if (isUpcoming && !isReturned)
+
+                        @* Helpful message per status *@
+                        @if (isPending)
                         {
                             <p style="font-size:0.75rem; color:#92400e; margin-top:3px; font-weight:600;">
-                                Waiting for librarian confirmation.
+                                📅 Please visit the library at your chosen time to pick it up.
+                            </p>
+                        }
+                        else if (isConfirmed && !isOverdue)
+                        {
+                            <p style="font-size:0.75rem; color:#166534; margin-top:3px; font-weight:600;">
+                                📖 You have an active loan. Please return the book by the due date.
+                            </p>
+                        }
+                        else if (isOverdue)
+                        {
+                            <p style="font-size:0.75rem; color:#991b1b; margin-top:3px; font-weight:600;">
+                                ⚠️ Please return this book as soon as possible to avoid fines.
+                            </p>
+                        }
+                        else if (isExpired)
+                        {
+                            <p style="font-size:0.75rem; color:#6b7280; margin-top:3px; font-weight:600;">
+                                Your reservation was not picked up in time and has been cancelled.
                             </p>
                         }
 
@@ -455,24 +465,14 @@
                         }
                     </div>
                 </div>
-            }
-        }
-        else
-        {
-            <div class="empty-state-box">
-                <span class="empty-icon">📋</span>
-                <p>You haven't borrowed any books yet!<br />Head to the library and grab something great.</p>
-            </div>
-        }
-    </div>
-</div>
+    }
+}
 
-<!-- ── TAB 2: Currently Reading ────────────────────────────────────────── -->
+<!-- ── TAB 2: Currently Reading ──────────────────────────────────── -->
 <div id="tab-reading" class="mybooks-tab-content">
     <div class="borrow-card">
         <div class="card-header-text">Currently Reading 📖</div>
         <div class="card-header-sub">Books you're in the middle of right now</div>
-
         @if (currentlyReading.Any())
         {
             <div class="shelf-grid">
@@ -480,8 +480,7 @@
                 {
                     <div class="shelf-book-card">
                         <a href="@Url.Action("Details", "Student", new { id = book.BookId })">
-                            <img class="shelf-book-cover"
-                                 src="@book.BookCoverUrl" alt="@book.Title"
+                            <img class="shelf-book-cover" src="@book.BookCoverUrl" alt="@book.Title"
                                  onerror="this.src='/images/book_placeholder.png'" />
                         </a>
                         <a href="@Url.Action("RemoveFromShelf", "Student", new { bookId = book.BookId })"
@@ -502,18 +501,17 @@
         {
             <div class="empty-state-box">
                 <span class="empty-icon">📖</span>
-                <p>Nothing here yet!<br />Find a book and tap <strong>"Currently Reading"</strong> to add it here.</p>
+                <p>Nothing here yet!<br />Find a book and tap <strong>"Currently Reading"</strong>.</p>
             </div>
         }
     </div>
 </div>
 
-<!-- ── TAB 3: Want to Read ──────────────────────────────────────────────── -->
+<!-- ── TAB 3: Want to Read ───────────────────────────────────────── -->
 <div id="tab-want" class="mybooks-tab-content">
     <div class="borrow-card">
         <div class="card-header-text">Want to Read 🔖</div>
         <div class="card-header-sub">Your personal reading wishlist</div>
-
         @if (wantToRead.Any())
         {
             <div class="shelf-grid">
@@ -521,8 +519,7 @@
                 {
                     <div class="shelf-book-card">
                         <a href="@Url.Action("Details", "Student", new { id = book.BookId })">
-                            <img class="shelf-book-cover"
-                                 src="@book.BookCoverUrl" alt="@book.Title"
+                            <img class="shelf-book-cover" src="@book.BookCoverUrl" alt="@book.Title"
                                  onerror="this.src='/images/book_placeholder.png'" />
                         </a>
                         <a href="@Url.Action("RemoveFromShelf", "Student", new { bookId = book.BookId })"
@@ -543,20 +540,19 @@
         {
             <div class="empty-state-box">
                 <span class="empty-icon">🔖</span>
-                <p>Your wishlist is empty!<br />Browse books and tap <strong>"Want to Read"</strong> to save them here.</p>
+                <p>Your wishlist is empty!<br />Browse books and tap <strong>"Want to Read"</strong>.</p>
             </div>
         }
     </div>
 </div>
 
-<!-- ── TAB 4: Already Read ──────────────────────────────────────────────── -->
+<!-- ── TAB 4: Already Read ───────────────────────────────────────── -->
 <div id="tab-done" class="mybooks-tab-content">
     <div class="borrow-card">
         <div class="card-header-text">Already Read ✅</div>
         <div class="card-header-sub">
             @alreadyRead.Count book@(alreadyRead.Count != 1 ? "s" : "") finished — great work! 🎉
         </div>
-
         @if (alreadyRead.Any())
         {
             <div class="shelf-grid">
@@ -564,8 +560,7 @@
                 {
                     <div class="shelf-book-card">
                         <a href="@Url.Action("Details", "Student", new { id = book.BookId })">
-                            <img class="shelf-book-cover"
-                                 src="@book.BookCoverUrl" alt="@book.Title"
+                            <img class="shelf-book-cover" src="@book.BookCoverUrl" alt="@book.Title"
                                  onerror="this.src='/images/book_placeholder.png'" />
                         </a>
                         <a href="@Url.Action("RemoveFromShelf", "Student", new { bookId = book.BookId })"
@@ -584,13 +579,13 @@
         {
             <div class="empty-state-box">
                 <span class="empty-icon">✅</span>
-                <p>No finished books yet!<br />When you're done with a book, mark it as <strong>"Already Read"</strong>.</p>
+                <p>No finished books yet!<br />Mark a book as <strong>"Already Read"</strong> when done.</p>
             </div>
         }
     </div>
 </div>
 
-@* ── Gracie Rating Modal ── *@
+@* Gracie Rating Modal *@
 @if (showRating)
 {
     ViewData["RatingLoanId"] = ratingLoanId;
@@ -610,12 +605,10 @@
             document.getElementById('tab-' + tabId).classList.add('active');
             btn.classList.add('active');
         }
-
         function openRatingModal() {
             const bd = document.getElementById('ratingBackdrop');
             if (bd) { bd.style.display = 'flex'; sessionStorage.removeItem('ratingSkipped_@ratingLoanId'); }
         }
-
         @if (showRating)
         {
                 <text>

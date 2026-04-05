@@ -10,5 +10,8 @@ namespace AmazingGraceMVC.Models.Student
         public TimeSpan PickupTime { get; set; }
         public DateTime DueDate { get; set; }
         public bool IsReturned { get; set; }
+
+        public string Status { get; set; } = "Pending";
+        public string ReservationStatus { get; set; } = "PendingPickup";
     }
 }

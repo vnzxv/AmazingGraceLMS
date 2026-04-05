@@ -152,7 +152,8 @@ namespace AmazingGraceMVC.Controllers
                     BookTitle = l.Book.Title,
                     DateIssued = l.BorrowedAt,
                     DueDate = l.DueAt ?? DateTime.MinValue,
-                    Status = l.Status
+                    Status = l.Status,
+                    ReservationStatus = l.ReservationStatus  // ← ADD THIS
                 })
                 .ToList();
 
@@ -282,6 +283,47 @@ namespace AmazingGraceMVC.Controllers
                 loan.ReturnedAt = DateTime.Now;
                 _context.SaveChanges();
             }
+            return RedirectToAction("Transactions");
+        }
+
+        // ── Confirm Pickup ────────────────────────────────────────────────────
+        [HttpPost]
+        public async Task<IActionResult> ConfirmPickup(int loanId)
+        {
+            var loan = await _context.Loans.FindAsync(loanId);
+            if (loan == null) return NotFound();
+
+            loan.ReservationStatus = "Borrowed";
+            loan.Status = "Borrowed";
+            loan.BorrowedAt = DateTime.Now;
+
+            // ✅ Decrement available copies instead of setting Status
+            var book = await _context.Books.FindAsync(loan.BookId);
+            if (book != null && book.AvailableCopies > 0)
+                book.AvailableCopies -= 1;
+
+            await _context.SaveChangesAsync();
+            TempData["Success"] = "Book marked as picked up!";
+            return RedirectToAction("Transactions");
+        }
+
+        // ── Expire Reservation (No Show) ──────────────────────────────────────
+        [HttpPost]
+        public async Task<IActionResult> ExpireReservation(int loanId)
+        {
+            var loan = await _context.Loans.FindAsync(loanId);
+            if (loan == null) return NotFound();
+
+            loan.ReservationStatus = "Expired";
+            loan.Status = "Expired";
+
+            // ✅ Restore available copies instead of setting Status
+            var book = await _context.Books.FindAsync(loan.BookId);
+            if (book != null)
+                book.AvailableCopies += 1;
+
+            await _context.SaveChangesAsync();
+            TempData["Info"] = "Reservation expired. Book is now available again.";
             return RedirectToAction("Transactions");
         }
     }

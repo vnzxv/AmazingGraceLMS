@@ -8,6 +8,7 @@
     var currentFilter = Context.Request.Query["filter"].ToString();
     var totalFine = Model.Where(l => l.IsOverdue).Sum(l => l.Fine);
 }
+
 <style>
     .transaction-card {
         background: white;
@@ -15,11 +16,13 @@
         padding: 3rem;
         min-height: 600px;
     }
+
     .trans-table {
         width: 100%;
         border-collapse: collapse;
         margin-top: 2rem;
     }
+
         .trans-table th {
             text-align: left;
             padding: 15px 20px;
@@ -34,6 +37,7 @@
             font-weight: 700;
             font-size: 0.95rem;
         }
+
     .status-pending {
         color: #f59e0b;
         font-weight: 700;
@@ -56,35 +60,43 @@
         font-weight: 700;
         cursor: pointer;
     }
-        .btn-returned {
-            background-color: #16a34a;
-            color: white;
-        }
-        .btn-filter {
-            padding: 6px 14px;
-            border-radius: 8px;
-            background: #e5e7eb;
-            font-weight: 700;
-            text-decoration: none;
-            color: black;
-        }
+
+    .btn-returned {
+        background-color: #16a34a;
+        color: white;
+    }
+
+    .btn-filter {
+        padding: 6px 14px;
+        border-radius: 8px;
+        background: #e5e7eb;
+        font-weight: 700;
+        text-decoration: none;
+        color: black;
+    }
+
         .btn-filter.active {
             background: #6c5ce7;
             color: white;
         }
+
         .btn-filter:hover {
             background: #d1d5db;
         }
-        .fine-total {
-            margin-top: 20px;
-            font-weight: 800;
-            font-size: 1.1rem;
-        }
-    </style>
+
+    .fine-total {
+        margin-top: 20px;
+        font-weight: 800;
+        font-size: 1.1rem;
+    }
+</style>
+
 <div class="transaction-card">
     <h2 style="font-weight: 800; font-size: 1.4rem;">
         Book Transactions Details
     </h2>
+
+    <!-- Filter Buttons -->
     <div style="margin-top:20px; display:flex; gap:10px; flex-wrap:wrap;">
         <a asp-action="Transactions"
            class="btn-filter @(string.IsNullOrEmpty(currentFilter) ? "active" : "")">
@@ -108,13 +120,29 @@
         </a>
     </div>
 
+    <!-- Total Fine -->
     <div class="fine-total">
         Total Overdue Fine:
-        <span style="color:#dc2626;">
-            ₱@totalFine
-        </span>
+        <span style="color:#dc2626;">₱@totalFine</span>
     </div>
 
+    <!-- Success/Info Messages -->
+    @if (TempData["Success"] != null)
+    {
+        <div style="margin-top:16px; padding:12px 20px; background:#dcfce7;
+                        border-radius:10px; color:#166534; font-weight:700;">
+            ✅ @TempData["Success"]
+        </div>
+    }
+    @if (TempData["Info"] != null)
+    {
+        <div style="margin-top:16px; padding:12px 20px; background:#fef9c3;
+                        border-radius:10px; color:#78350f; font-weight:700;">
+            ℹ️ @TempData["Info"]
+        </div>
+    }
+
+    <!-- Table -->
     <table class="trans-table">
         <thead>
             <tr>
@@ -132,18 +160,31 @@
                 foreach (var loan in Model)
                 {
                     <tr>
+                        <!-- Borrower -->
                         <td>@loan.BorrowerName</td>
+
+                        <!-- Book Title -->
                         <td style="font-weight:bold; color:#6c5ce7;">
                             @loan.BookTitle
                         </td>
+
+                        <!-- Date Issued -->
                         <td>@loan.DateIssued.ToString("MMM dd, yyyy")</td>
+
+                        <!-- Due Date -->
                         <td>@loan.DueDate.ToString("MMM dd, yyyy")</td>
+
+                        <!-- Status -->
                         <td>
-                            @if (loan.IsReturned)
+                            @if (loan.ReservationStatus == "PendingPickup" && !loan.IsReturned)
                             {
-                                <span class="status-returned">
-                                    Returned
+                                <span style="color:#f59e0b; font-weight:700;">
+                                    ⏳ Awaiting Pickup
                                 </span>
+                            }
+                            else if (loan.IsReturned)
+                            {
+                                <span class="status-returned">Returned</span>
                             }
                             else if (loan.IsOverdue)
                             {
@@ -155,9 +196,7 @@
                             }
                             else if (loan.IsDueToday)
                             {
-                                <span class="status-pending">
-                                    Due Today
-                                </span>
+                                <span class="status-pending">Due Today</span>
                             }
                             else if (loan.IsPending)
                             {
@@ -166,15 +205,50 @@
                                 </span>
                             }
                         </td>
+
+                        <!-- Action -->
                         <td>
                             @if (!loan.IsReturned)
                             {
-                                <form asp-action="MarkReturned" method="post">
-                                    <input type="hidden" name="loanId" value="@loan.Id" />
-                                    <button type="submit" class="btn-action btn-returned">
-                                        Mark as Returned
-                                    </button>
-                                </form>
+                                @if (loan.ReservationStatus == "PendingPickup")
+                                {
+                                    <!-- Picked Up button -->
+                                    <form asp-controller="Librarian"
+                                          asp-action="ConfirmPickup"
+                                          method="post"
+                                          style="display:inline; margin-right:4px;">
+                                        <input type="hidden" name="loanId" value="@loan.Id" />
+                                        <button type="submit" class="btn-action"
+                                                style="background:#16a34a; color:white;">
+                                            ✅ Picked Up
+                                        </button>
+                                    </form>
+
+                                    <!-- No Show button -->
+                                    <form asp-controller="Librarian"
+                                          asp-action="ExpireReservation"
+                                          method="post"
+                                          style="display:inline;">
+                                        <input type="hidden" name="loanId" value="@loan.Id" />
+                                        <button type="submit" class="btn-action"
+                                                style="background:#fee2e2; color:#991b1b;"
+                                                onclick="return confirm('Mark as no-show and release the book?')">
+                                            ❌ No Show
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <!-- Mark as Returned button -->
+                                    <form asp-controller="Librarian"
+                                          asp-action="MarkReturned"
+                                          method="post">
+                                        <input type="hidden" name="loanId" value="@loan.Id" />
+                                        <button type="submit" class="btn-action btn-returned">
+                                            Mark as Returned
+                                        </button>
+                                    </form>
+                                }
                             }
                             else
                             {

@@ -12,24 +12,25 @@ namespace AmazingGraceMVC.Models.Entities
         [Required]
         public int BookId { get; set; }
 
-        [ForeignKey(nameof(BookId))]
-        public Book Book { get; set; }
-
         [Required]
         public string UserId { get; set; } = string.Empty;
 
-        [ForeignKey(nameof(UserId))]
-        public AmazingGraceMVCUser User { get; set; }
-
         public DateTime BorrowedAt { get; set; } = DateTime.UtcNow;
-
         public DateTime? DueAt { get; set; }
-
         public DateTime? ReturnedAt { get; set; }
 
         [Required]
         public string Status { get; set; } = "Borrowed";
-        public DateTime RequestDate { get; set; }
 
+        public DateTime RequestDate { get; set; }
+        public string ReservationStatus { get; set; } = "PendingPickup";
+        public DateTime? PickupDeadline { get; set; }
+
+        // ── Navigation properties (ONLY ONCE EACH) ───────────────────
+        [ForeignKey(nameof(BookId))]
+        public virtual Book Book { get; set; } = null!;
+
+        [ForeignKey(nameof(UserId))]
+        public virtual AmazingGraceMVCUser User { get; set; } = null!;
     }
 }

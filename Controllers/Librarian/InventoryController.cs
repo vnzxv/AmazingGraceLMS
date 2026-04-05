@@ -6,23 +6,31 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Http;
 using System.IO;
 using System.Globalization;
+using AmazingGraceMVC.Areas.Identity.Data;
+using Microsoft.AspNetCore.Identity;
 
 namespace AmazingGraceMVC.Controllers.Librarian
 {
     public class InventoryController : Controller
     {
         private readonly AmazingGraceMVCContext _context;
+        private readonly UserManager<AmazingGraceMVCUser> _userManager;
 
-        public InventoryController(AmazingGraceMVCContext context)
+        public InventoryController(
+        AmazingGraceMVCContext context,
+        UserManager<AmazingGraceMVCUser> userManager) 
         {
             _context = context;
+            _userManager = userManager; 
         }
 
         // ── Helper: sets the ViewData every Librarian page needs ──────────────
-        private void SetLibrarianViewData(string activePage = "Inventory", string inventoryTab = "View")
+        private async Task SetLibrarianViewDataAsync(string activePage = "Inventory",
+                                                  string inventoryTab = "View")
         {
+            var user = await _userManager.GetUserAsync(User);
+            ViewData["UserName"] = user?.FirstName ?? "Librarian"; // ← FirstName now
             ViewData["UserRole"] = "Librarian";
-            ViewData["UserName"] = User.Identity?.Name ?? "Librarian";
             ViewData["ActivePage"] = activePage;
             ViewData["InventoryTab"] = inventoryTab;
         }
@@ -30,7 +38,7 @@ namespace AmazingGraceMVC.Controllers.Librarian
         // ── ViewInventory ──────────────────────────────────────────────────────
         public async Task<IActionResult> ViewInventory()
         {
-            SetLibrarianViewData("Inventory", "View");
+            await SetLibrarianViewDataAsync("Inventory", "View");
 
             var books = await _context.Books
                 .Select(b => new BookViewModel
@@ -54,9 +62,9 @@ namespace AmazingGraceMVC.Controllers.Librarian
 
         // ── AddInventory GET ───────────────────────────────────────────────────
         [HttpGet]
-        public IActionResult AddInventory()
+        public async Task<IActionResult> AddInventory()
         {
-            SetLibrarianViewData("Inventory", "Add");
+            await SetLibrarianViewDataAsync("Inventory", "Add");
             return View("~/Views/Librarian/addInventory.cshtml", new BookViewModel());
         }
 
@@ -69,7 +77,7 @@ namespace AmazingGraceMVC.Controllers.Librarian
 
             if (!ModelState.IsValid)
             {
-                SetLibrarianViewData("Inventory", "Add");
+                await SetLibrarianViewDataAsync("Inventory", "Add");
                 return View("~/Views/Librarian/addInventory.cshtml", model);
             }
 
@@ -107,16 +115,16 @@ namespace AmazingGraceMVC.Controllers.Librarian
 
         // ── Alias routes ───────────────────────────────────────────────────────
         [HttpGet]
-        public Task<IActionResult> Index() => ViewInventory();
+        public async Task<IActionResult> Index() => await ViewInventory();
 
         [HttpGet]
-        public Task<IActionResult> Inventory() => ViewInventory();
+        public async Task<IActionResult> Inventory() => await ViewInventory();
 
         // ── Edit GET ───────────────────────────────────────────────────────────
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
-            SetLibrarianViewData("Inventory", "View");
+            await SetLibrarianViewDataAsync("Inventory", "View");
 
             var book = await _context.Books.FindAsync(id);
             if (book == null) return NotFound();
@@ -152,7 +160,7 @@ namespace AmazingGraceMVC.Controllers.Librarian
 
             if (!ModelState.IsValid)
             {
-                SetLibrarianViewData("Inventory", "View");
+                await SetLibrarianViewDataAsync("Inventory", "View");
                 return View("~/Views/Librarian/edit.cshtml", model);
             }
 
@@ -176,7 +184,7 @@ namespace AmazingGraceMVC.Controllers.Librarian
                 ModelState.AddModelError(nameof(BookViewModel.NumCopies),
                     $"Cannot set total copies to {model.NumCopies}. There are already {borrowedCount} copies on loan.");
 
-                SetLibrarianViewData("Inventory", "View");
+                await SetLibrarianViewDataAsync("Inventory", "View");
                 return View("~/Views/Librarian/edit.cshtml", model);
             }
 
@@ -204,7 +212,7 @@ namespace AmazingGraceMVC.Controllers.Librarian
         [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
-            SetLibrarianViewData("Inventory", "View");
+            await SetLibrarianViewDataAsync("Inventory", "View");
 
             var book = await _context.Books.FindAsync(id);
             if (book == null) return NotFound();
