@@ -387,28 +387,28 @@
         <div class="card-header-text">Book Borrowing Summary</div>
         <div class="card-header-sub">Your official library loan history</div>
 
-@if (Model != null && Model.Any())
-{
-    foreach (var book in Model)
-    {
-        bool isReturned = book.IsReturned;
-        bool isExpired = book.Status == "Expired";
-        bool isPending = !isReturned && !isExpired
-        && (book.ReservationStatus == "PendingPickup"
-        || book.Status == "Pending");
-        bool isConfirmed = !isReturned && !isExpired && !isPending
-        && (book.ReservationStatus == "Borrowed"
-        || book.Status == "Borrowed");
-        bool isOverdue = isConfirmed && book.DueDate < DateTime.Today;
-        bool showNudge = showRating && ratingLoanId == book.LoanId;
+        @if (Model != null && Model.Any())
+        {
+            foreach (var book in Model)
+            {
+                bool isReturned = book.IsReturned;
+                bool isExpired = book.Status == "Expired";
+                bool isPending = !isReturned && !isExpired
+                && (book.ReservationStatus == "PendingPickup"
+                || book.Status == "Pending");
+                bool isConfirmed = !isReturned && !isExpired && !isPending
+                && (book.ReservationStatus == "Borrowed"
+                || book.Status == "Borrowed");
+                bool isOverdue = isConfirmed && book.DueDate < DateTime.Today;
+                bool showNudge = showRating && ratingLoanId == book.LoanId;
 
-        string badgeClass, badgeLabel;
-        if (isReturned) { badgeClass = "badge-returned"; badgeLabel = "✅ Returned"; }
-        else if (isExpired) { badgeClass = "badge-expired"; badgeLabel = "❌ Reservation Expired"; }
-        else if (isPending) { badgeClass = "badge-pending"; badgeLabel = "⏳ Awaiting Librarian Confirmation"; }
-        else if (isOverdue) { badgeClass = "badge-overdue"; badgeLabel = "⚠️ Overdue"; }
-        else if (isConfirmed) { badgeClass = "badge-active"; badgeLabel = "📖 Active Loan"; }
-        else { badgeClass = "badge-active"; badgeLabel = "📖 Active Loan"; }
+                string badgeClass, badgeLabel;
+                if (isReturned) { badgeClass = "badge-returned"; badgeLabel = "✅ Returned"; }
+                else if (isExpired) { badgeClass = "badge-expired"; badgeLabel = "❌ Reservation Expired"; }
+                else if (isPending) { badgeClass = "badge-pending"; badgeLabel = "⏳ Awaiting Librarian Confirmation"; }
+                else if (isOverdue) { badgeClass = "badge-overdue"; badgeLabel = "⚠️ Overdue"; }
+                else if (isConfirmed) { badgeClass = "badge-active"; badgeLabel = "📖 Active Loan"; }
+                else { badgeClass = "badge-active"; badgeLabel = "📖 Active Loan"; }
 
                 <div class="book-loan-card">
                     <img src="@(string.IsNullOrEmpty(book.ImagePath) ? "/images/book_placeholder.png" : book.ImagePath)"
@@ -428,7 +428,6 @@
                             </span>
                         </p>
 
-                        @* Helpful message per status *@
                         @if (isPending)
                         {
                             <p style="font-size:0.75rem; color:#92400e; margin-top:3px; font-weight:600;">
@@ -454,7 +453,6 @@
                             </p>
                         }
 
-                        @* Gracie rating nudge *@
                         @if (showNudge)
                         {
                             <div class="gracie-rate-nudge">
@@ -465,8 +463,18 @@
                         }
                     </div>
                 </div>
-    }
-}
+            }
+        }
+        else
+        {
+            <div class="empty-state-box">
+                <span class="empty-icon">📋</span>
+                <p>You haven't borrowed any books yet!<br />Head to the library and grab something great.</p>
+            </div>
+        }
+
+    </div>   @* ← closes .borrow-card *@
+</div>       @* ← closes #tab-loans *@
 
 <!-- ── TAB 2: Currently Reading ──────────────────────────────────── -->
 <div id="tab-reading" class="mybooks-tab-content">
